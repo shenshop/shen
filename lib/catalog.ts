@@ -24,7 +24,9 @@ export async function getFeatured(): Promise<Product[]> {
     .map((s) => Number(s.trim()))
     .filter(Boolean);
   if (ids.length) return ids.map((id) => products.find((p) => p.id === id)).filter((p): p is Product => Boolean(p));
-  return products.slice(0, 5);
+  // Позначені в KeyCRM перемикачем «Хіт сезону»; якщо жодного немає — перші 5 товарів.
+  const hits = products.filter((p) => p.hit);
+  return hits.length ? hits : products.slice(0, 5);
 }
 
 /** Товари категорії разом з усіма її підкатегоріями. */

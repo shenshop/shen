@@ -90,6 +90,13 @@ function onSite(p: KProduct): boolean {
   return v != null && v !== false && v !== 0 && v !== "" && v !== "0" && v !== "false";
 }
 
+// Перемикач «Хіт сезону» у картці товару KeyCRM: такі товари йдуть у «Хіти сезону» на головній.
+function isHit(p: KProduct): boolean {
+  const field = p.custom_fields?.find((f) => /хіт|хит|\bhit\b/i.test(f.name ?? ""));
+  const v = field?.value;
+  return v != null && v !== false && v !== 0 && v !== "" && v !== "0" && v !== "false";
+}
+
 function oldPriceFrom(p: KProduct): number | null {
   const field = p.custom_fields?.find((f) => /стара\s*ціна|old\s*price/i.test(f.name ?? ""));
   const value = Number(field?.value);
@@ -166,6 +173,7 @@ export async function fetchCatalog(): Promise<{ products: Product[]; categories:
         images,
         categoryId: p.category_id ?? null,
         variants,
+        hit: isHit(p),
       };
     })
     // Ховаємо товари без фото, без розмірів і з нульовою ціною.

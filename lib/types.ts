@@ -27,6 +27,8 @@ export type Product = {
   images: string[];
   categoryId: number | null;
   variants: Variant[];
+  /** Перемикач «Хіт сезону» в KeyCRM: товар показується в «Хітах сезону» на головній. */
+  hit?: boolean;
 };
 
 export type CartItem = {
