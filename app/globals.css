@@ -160,6 +160,16 @@ body.scroll-lock { position: fixed; left: 0; right: 0; overflow: hidden; }
 .card-link:hover .card-image img { transform: scale(1.04); }
 .tag { position: absolute; top: 10px; left: 10px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; padding: 4px 8px; border-radius: 6px; }
 .card-link { display: flex; flex-direction: column; gap: 10px; }
+/* Гортання фото в картці: ледь помітні стрілки (на комп'ютері з'являються при наведенні) і крапки. */
+.card-arrow { position: absolute; top: 50%; transform: translateY(-50%); width: 32px; height: 32px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .78); color: var(--text); display: grid; place-items: center; cursor: pointer; opacity: 0; transition: opacity .2s ease, background .2s ease; box-shadow: 0 1px 4px rgba(0, 0, 0, .12); z-index: 2; padding: 0; }
+.card-arrow:hover { background: #fff; }
+.card-arrow-prev { left: 8px; }
+.card-arrow-next { right: 8px; }
+.card-link:hover .card-arrow, .card-arrow:focus-visible { opacity: 1; }
+@media (hover: none) { .card-arrow { opacity: .7; width: 28px; height: 28px; } }
+.card-dots { position: absolute; left: 0; right: 0; bottom: 8px; display: flex; justify-content: center; gap: 5px; z-index: 2; pointer-events: none; }
+.card-dots span { width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, .6); box-shadow: 0 0 2px rgba(0, 0, 0, .25); transition: background .2s ease, transform .2s ease; }
+.card-dots span.on { background: #fff; transform: scale(1.25); }
 .card-buy { display: flex; flex-direction: column; gap: 8px; flex: 1; }
 /* Розміри одразу під ціною, а «Купити» внизу картки, щоб кнопки в ряду були на одній лінії. */
 .card-buy .card-btn { margin-top: auto; }
