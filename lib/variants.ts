@@ -23,12 +23,14 @@ export function defaultColor(product: Product): string {
 }
 
 /**
- * Фото одного кольору. У KeyCRM фото товару йдуть групами за кольорами, а фото різновиду кольору —
- * перше фото його групи: беремо фото від нього до початку групи наступного кольору,
- * плюс усі інші фото різновидів цього кольору.
+ * Фото одного кольору. Якщо різновиди кольору мають різні фото, беремо їх.
+ * Якщо фото різновиду одне, шукаємо його в галереї товару (фото йдуть групами за кольорами)
+ * і беремо фото від нього до початку групи наступного кольору.
  */
 export function colorImages(product: Product, color: string): string[] {
-  const own = product.variants.filter((v) => v.color === color && v.image).map((v) => v.image!);
+  const own = [...new Set(product.variants.filter((v) => v.color === color && v.image).map((v) => v.image!))];
+  // Різні фото в різновидах кольору — їх і показуємо, групи в галереї не потрібні.
+  if (own.length > 1) return own;
   const starts = colorsOf(product)
     .map((c) => product.images.indexOf(colorImage(product, c) ?? ""))
     .filter((i) => i >= 0)
