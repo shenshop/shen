@@ -6,6 +6,7 @@ import { ProductBuy } from "@/components/product-buy";
 import { Gallery } from "@/components/gallery";
 import { Benefits } from "@/components/benefits";
 import { ProductCard } from "@/components/product-card";
+import { cardsOf } from "@/lib/variants";
 import { formatPrice } from "@/lib/format";
 import { siteUrl } from "@/lib/seo";
 import { settings } from "@/data/settings";
@@ -91,8 +92,8 @@ export default async function ProductPage({ params }: Props) {
         <section className="container section">
           <h2>Вам може сподобатись</h2>
           <div className="grid">
-            {more.map((p) => (
-              <ProductCard key={p.id} product={p} />
+            {cardsOf(more).map(({ product: p, color }) => (
+              <ProductCard key={`${p.id}-${color ?? ""}`} product={p} fixedColor={color} />
             ))}
           </div>
         </section>

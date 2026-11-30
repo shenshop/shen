@@ -3,6 +3,7 @@ import Link from "next/link";
 import { HeroSlider } from "@/components/hero-slider";
 import { getCatalog, getFeatured } from "@/lib/catalog";
 import { ProductCard } from "@/components/product-card";
+import { cardsOf } from "@/lib/variants";
 import { Benefits } from "@/components/benefits";
 import { reviews } from "@/data/reviews";
 
@@ -54,8 +55,8 @@ export default async function Home() {
           </Link>
         </div>
         <div className="grid">
-          {featured.map((p, i) => (
-            <ProductCard key={p.id} product={p} priority={i < 2} />
+          {cardsOf(featured).map(({ product: p, color }, i) => (
+            <ProductCard key={`${p.id}-${color ?? ""}`} product={p} fixedColor={color} priority={i < 2} />
           ))}
         </div>
       </section>

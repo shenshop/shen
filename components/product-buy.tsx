@@ -28,6 +28,17 @@ export function ProductBuy({ product }: { product: Product }) {
   const shown = colors.length ? product.variants.filter((v) => v.color === color) : product.variants;
   const variant = product.variants.find((v) => v.id === variantId) ?? null;
 
+  // Перехід з картки одного кольору (?color=…): одразу вибираємо цей колір і його фото.
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get("color");
+    if (!wanted || !colors.includes(wanted)) return;
+    setColor(wanted);
+    const image = colorImage(product, wanted);
+    // Після першого кадру, щоб галерея вже слухала подію.
+    if (image) requestAnimationFrame(() => window.dispatchEvent(new CustomEvent("shen:show-image", { detail: image })));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [product]);
+
   useEffect(() => {
     track("ViewContent", { content_ids: product.variants.map((v) => v.sku), content_name: product.name, content_type: "product", value: product.price, currency: "UAH" });
   }, [product]);

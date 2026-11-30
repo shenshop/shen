@@ -5,14 +5,18 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import type { Product } from "@/lib/types";
 import { formatPrice } from "@/lib/format";
-import { colorImage, defaultColor } from "@/lib/variants";
+import { colorImage, colorImages, defaultColor } from "@/lib/variants";
 import { CardBuy } from "./card-buy";
 
-export function ProductCard({ product, priority = false }: { product: Product; priority?: boolean }) {
-  const [color, setColor] = useState(() => defaultColor(product));
+// fixedColor: окрема картка одного кольору (модель з кількома кольорами в каталозі).
+export function ProductCard({ product, priority = false, fixedColor }: { product: Product; priority?: boolean; fixedColor?: string }) {
+  const [color, setColor] = useState(() => fixedColor ?? defaultColor(product));
   const first = colorImage(product, color) ?? product.images[0];
-  // Фото для гортання прямо в картці: спершу фото обраного кольору, далі решта (до 8).
-  const photos = [first, ...product.images.filter((u) => u !== first)].slice(0, 8);
+  // Фото для гортання прямо в картці. Картка одного кольору гортає лише фото цього кольору,
+  // інакше спершу фото обраного кольору, далі решта (до 8).
+  const own = fixedColor ? colorImages(product, fixedColor) : [];
+  const photos = (own.length ? own : [first, ...product.images.filter((u) => u !== first)]).slice(0, 8);
+  const href = fixedColor ? `/product/${product.slug}?color=${encodeURIComponent(fixedColor)}` : `/product/${product.slug}`;
   const [index, setIndex] = useState(0);
   const image = photos[index] ?? first;
   const touchX = useRef<number | null>(null);
@@ -31,7 +35,7 @@ export function ProductCard({ product, priority = false }: { product: Product; p
   return (
     <div className="card">
       <Link
-        href={`/product/${product.slug}`}
+        href={href}
         className="card-link"
         onClickCapture={(e) => {
           // Після свайпу по фото не відкриваємо картку.
@@ -84,13 +88,14 @@ export function ProductCard({ product, priority = false }: { product: Product; p
         </div>
         <div className="card-body">
           <p className="card-name">{product.name}</p>
+          {fixedColor && <p className="card-color">Колір: {fixedColor.toLowerCase()}</p>}
           <p className="card-price">
             <strong>{formatPrice(product.price)}</strong>
             {product.oldPrice && <s>{formatPrice(product.oldPrice)}</s>}
           </p>
         </div>
       </Link>
-      <CardBuy product={product} color={color} onColor={pickColor} />
+      <CardBuy product={product} color={color} onColor={pickColor} hideColors={Boolean(fixedColor)} />
     </div>
   );
 }

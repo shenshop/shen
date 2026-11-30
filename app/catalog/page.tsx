@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getCatalog } from "@/lib/catalog";
 import { ProductCard } from "@/components/product-card";
+import { cardsOf } from "@/lib/variants";
 import { CategoryChips } from "@/components/category-chips";
 
 export const revalidate = 3600;
@@ -17,8 +18,8 @@ export default async function CatalogPage() {
       <h1 className="page-title">Каталог</h1>
       <CategoryChips categories={categories} />
       <div className="grid">
-        {products.map((p, i) => (
-          <ProductCard key={p.id} product={p} priority={i < 4} />
+        {cardsOf(products).map(({ product: p, color }, i) => (
+          <ProductCard key={`${p.id}-${color ?? ""}`} product={p} fixedColor={color} priority={i < 4} />
         ))}
       </div>
     </section>

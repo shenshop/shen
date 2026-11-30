@@ -4,6 +4,7 @@ import { getCatalog, productsInCategory } from "@/lib/catalog";
 import { idFromSlug } from "@/lib/slug";
 import { formatPrice } from "@/lib/format";
 import { ProductCard } from "@/components/product-card";
+import { cardsOf } from "@/lib/variants";
 import { CategoryChips } from "@/components/category-chips";
 
 export const revalidate = 3600;
@@ -45,8 +46,8 @@ export default async function CategoryPage({ params }: Props) {
       <CategoryChips categories={categories} active={current.id} />
       {list.length ? (
         <div className="grid">
-          {list.map((p, i) => (
-            <ProductCard key={p.id} product={p} priority={i < 4} />
+          {cardsOf(list).map(({ product: p, color }, i) => (
+            <ProductCard key={`${p.id}-${color ?? ""}`} product={p} fixedColor={color} priority={i < 4} />
           ))}
         </div>
       ) : (

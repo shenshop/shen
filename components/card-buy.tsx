@@ -9,7 +9,7 @@ import { colorsOf, itemName } from "@/lib/variants";
 import { ColorPicker } from "./color-picker";
 
 // Розміри та кнопка «Купити» прямо в картці каталогу; «Швидке замовлення» лише на сторінці товару.
-export function CardBuy({ product, color, onColor }: { product: Product; color: string; onColor: (c: string) => void }) {
+export function CardBuy({ product, color, onColor, hideColors = false }: { product: Product; color: string; onColor: (c: string) => void; hideColors?: boolean }) {
   const { add } = useCart();
   const router = useRouter();
   const [variantId, setVariantId] = useState<number | null>(null);
@@ -28,7 +28,7 @@ export function CardBuy({ product, color, onColor }: { product: Product; color: 
   return (
     <div className="card-buy">
       <ColorPicker
-        colors={colors}
+        colors={hideColors ? [] : colors}
         value={color}
         onChange={(c) => {
           onColor(c);

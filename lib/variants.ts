@@ -21,3 +21,16 @@ export function defaultColor(product: Product): string {
   const colors = colorsOf(product);
   return colors.find((c) => colorImage(product, c) === product.images[0]) ?? colors[0] ?? "";
 }
+
+/** Фото одного кольору: усі різні фото різновидів цього кольору. */
+export function colorImages(product: Product, color: string): string[] {
+  return [...new Set(product.variants.filter((v) => v.color === color && v.image).map((v) => v.image!))];
+}
+
+/** Картки для каталогу: модель з кількома кольорами стає окремою карткою на кожен колір. */
+export function cardsOf(products: Product[]): { product: Product; color?: string }[] {
+  return products.flatMap((product) => {
+    const colors = colorsOf(product);
+    return colors.length ? colors.map((color) => ({ product, color })) : [{ product }];
+  });
+}
