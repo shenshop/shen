@@ -22,9 +22,20 @@ export function defaultColor(product: Product): string {
   return colors.find((c) => colorImage(product, c) === product.images[0]) ?? colors[0] ?? "";
 }
 
-/** Фото одного кольору: усі різні фото різновидів цього кольору. */
+/**
+ * Фото одного кольору. У KeyCRM фото товару йдуть групами за кольорами, а фото різновиду кольору —
+ * перше фото його групи: беремо фото від нього до початку групи наступного кольору,
+ * плюс усі інші фото різновидів цього кольору.
+ */
 export function colorImages(product: Product, color: string): string[] {
-  return [...new Set(product.variants.filter((v) => v.color === color && v.image).map((v) => v.image!))];
+  const own = product.variants.filter((v) => v.color === color && v.image).map((v) => v.image!);
+  const starts = colorsOf(product)
+    .map((c) => product.images.indexOf(colorImage(product, c) ?? ""))
+    .filter((i) => i >= 0)
+    .sort((a, b) => a - b);
+  const start = product.images.indexOf(colorImage(product, color) ?? "");
+  const group = start >= 0 ? product.images.slice(start, starts.find((i) => i > start) ?? product.images.length) : [];
+  return [...new Set([...group, ...own])];
 }
 
 /** Картки для каталогу: модель з кількома кольорами стає окремою карткою на кожен колір. */
