@@ -114,6 +114,28 @@ const KEYS = Object.keys(LABEL) as (keyof typeof LABEL)[];
 const bySizeNum = (a: [string, unknown], b: [string, unknown]) => parseFloat(a[0]) - parseFloat(b[0]) || a[0].localeCompare(b[0]);
 const sizesText = (m: Map<string, number>) => [...m].sort(bySizeNum).map(([size, n]) => `${esc(size)}-${n}`).join(", ");
 
+// Частка відмов моделі: відмови / (відмови + забрали) за DAYS днів.
+// Якщо закритих замовлень мало, беремо середнє по магазину (близько 35%).
+function returnRate(byState: Map<Bucket, Map<string, number>>) {
+  const sum = (b: Bucket) => [...(byState.get(b) ?? new Map<string, number>()).values()].reduce((a, n) => a + n, 0);
+  const refused = sum("refused");
+  const closed = refused + sum("done");
+  const rate = closed >= 10 ? refused / closed : 0.35;
+  return Math.min(0.6, Math.max(0.15, rate));
+}
+
+// Сезон: у грудні попит нижчий, ніж у листопаді (після 20-х зимове майже не беруть), у січні ще нижчий.
+function seasonFactor(d: Date) {
+  const m = d.getMonth();
+  if (m === 11) return d.getDate() > 15 ? 0.5 : 0.75;
+  if (m === 0) return 0.5;
+  return 1;
+}
+function seasonNote(d: Date) {
+  const f = seasonFactor(d);
+  return f === 0.75 ? "у грудні беру 3/4 від звичайного попиту" : "зараз беру половину від звичайного попиту";
+}
+
 /** Звіт по одній моделі: залишок на складі і де зараз пари із замовлень, згруповано за станом. */
 export async function sizeReport(key: string) {
   const [{ orders, bucket }, stock] = await Promise.all([load(), stockBySize(key)]);
@@ -165,16 +187,26 @@ export async function sizeReport(key: string) {
     const top = popular.slice(0, 3).filter(([, n]) => n >= 2);
     if (top.length) {
       out.push("", `<b>Найбільше беруть:</b> ${top.map(([size, n]) => `${esc(size)} (${n})`).join(", ")}`);
-      // Порада — по всіх розмірах, які замовляли хоча б двічі.
+      // Порада — по всіх розмірах, які замовляли хоча б двічі:
+      // попит за 2 тижні (з поправкою на сезон) мінус склад мінус пари, які, мабуть, повернуться
+      // з відмов (частка відмов цієї моделі × пари в дорозі й у відділенні).
+      const rate = returnRate(byState);
+      const season = seasonFactor(new Date());
+      const pending = new Map<string, number>();
+      for (const b of ["arrived", "transit"] as const)
+        for (const [size, n] of byState.get(b) ?? []) pending.set(size, (pending.get(size) ?? 0) + n);
+      const back = new Map([...pending].map(([size, n]) => [size, Math.round(n * rate)] as const).filter(([, k]) => k > 0));
       const add = popular
         .filter(([, n]) => n >= 2)
-        .map(([size, n]) => [size, Math.ceil((n * 14) / DAYS) - (stock.get(size) ?? 0)] as const)
+        .map(([size, n]) => [size, Math.ceil(((n * 14) / DAYS) * season) - (stock.get(size) ?? 0) - (back.get(size) ?? 0)] as const)
         .filter(([, k]) => k > 0);
+      const addTotal = add.reduce((sum, [, k]) => sum + k, 0);
+      if (back.size) out.push(`<b>Мабуть, повернуться з відмов:</b> ${sizesText(back)}`);
       out.push(
         add.length
-          ? `<b>Порада добрати:</b> ${add.map(([size, k]) => `${esc(size)}-${k}`).join(", ")}`
+          ? `<b>Порада добрати:</b> ${add.map(([size, k]) => `${esc(size)}-${k}`).join(", ")} (${addTotal} пар)`
           : "<b>Порада:</b> усіх розмірів на складі поки вистачає.",
-        `<i>Порада = скільки пар розміру розходиться за 2 тижні мінус те, що є на складі.</i>`,
+        `<i>Порада = скільки пар розміру розходиться за 2 тижні${season < 1 ? ` (${seasonNote(new Date())})` : ""} мінус склад мінус пари, які, мабуть, повернуться (відмов у цієї моделі ${Math.round(rate * 100)}%).</i>`,
       );
     }
   }
