@@ -128,13 +128,13 @@ function returnRate(byState: Map<Bucket, Map<string, number>>) {
 // Сезон: у грудні попит нижчий, ніж у листопаді (після 20-х зимове майже не беруть), у січні ще нижчий.
 function seasonFactor(d: Date) {
   const m = d.getMonth();
-  if (m === 11) return d.getDate() > 15 ? 0.5 : 0.75;
+  if (m === 11) return d.getDate() > 15 ? 0.5 : 1;
   if (m === 0) return 0.5;
   return 1;
 }
 function seasonNote(d: Date) {
   const f = seasonFactor(d);
-  return f === 0.75 ? "у грудні беру 3/4 від звичайного попиту" : "зараз беру половину від звичайного попиту";
+  return f < 1 ? "зараз беру половину від звичайного попиту" : "";
 }
 
 /** Звіт по одній моделі: залишок на складі і де зараз пари із замовлень, згруповано за станом. */
@@ -201,8 +201,9 @@ export async function sizeReport(key: string) {
       for (const b of ["arrived", "transit"] as const)
         for (const [size, n] of byState.get(b) ?? []) pending.set(size, (pending.get(size) ?? 0) + n);
       const back = new Map([...pending].map(([size, n]) => [size, Math.round(n * rate)] as const).filter(([, k]) => k > 0));
-      // Темп на 2 тижні: середнє між останніми 14 днями і всіма 60 днями, з поправкою на сезон.
-      const perTwoWeeks = (size: string, n: number) => (((n * 14) / DAYS + (recent.get(size) ?? 0)) / 2) * season;
+      // Темп на 2 тижні: замовлення за останні 14 днів (перевірка /prognoz показала, що це точніше,
+      // ніж середнє з 60 днями), з поправкою на сезон.
+      const perTwoWeeks = (size: string, _n: number) => (recent.get(size) ?? 0) * season;
       const add = popular
         .filter(([, n]) => n >= 2)
         .map(([size, n]) => [size, Math.ceil(perTwoWeeks(size, n)) - (stock.get(size) ?? 0) - (back.get(size) ?? 0)] as const)
@@ -220,7 +221,7 @@ export async function sizeReport(key: string) {
         add.length
           ? `<b>Порада добрати:</b> ${add.map(([size, k]) => `${esc(size)}-${k}`).join(", ")} (${addTotal} пар)`
           : "<b>Порада:</b> усіх розмірів на складі поки вистачає.",
-        `<i>Порада = прогноз продажів розміру на 2 тижні (темп останніх 14 днів і 60 днів${season < 1 ? `; ${seasonNote(new Date())}` : ""}) мінус склад мінус пари, які, мабуть, повернуться (відмов у цієї моделі ${Math.round(rate * 100)}%).</i>`,
+        `<i>Порада = прогноз продажів розміру на 2 тижні (як за останні 14 днів${season < 1 ? `; ${seasonNote(new Date())}` : ""}) мінус склад мінус пари, які, мабуть, повернуться (відмов у цієї моделі ${Math.round(rate * 100)}%).</i>`,
       );
     }
   }
