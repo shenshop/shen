@@ -45,14 +45,14 @@ export function splitSku(sku: string) {
 
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
-async function load() {
+async function load(days = DAYS, maxPages = 20) {
   const statuses = rows(await request<Res<Named>>("/order/status?limit=50", fresh));
   const bucket = new Map(statuses.map((s) => [s.id, bucketOf(s)]));
   const to = new Date();
-  const from = new Date(Date.now() - DAYS * 86400_000);
+  const from = new Date(Date.now() - days * 86400_000);
   const range = encodeURIComponent(`${ymd(from)} 00:00:00, ${ymd(to)} 23:59:59`);
   const orders: KOrder[] = [];
-  for (let page = 1; page <= 20; page++) {
+  for (let page = 1; page <= maxPages; page++) {
     const res = await request<Res<KOrder>>(
       `/order?filter[created_between]=${range}&include=products.offer,shipping&sort=-id&limit=50&page=${page}`,
       fresh,
@@ -224,5 +224,58 @@ export async function sizeReport(key: string) {
       );
     }
   }
+  return out.join("\n");
+}
+
+// Перевірка прогнозу на минулому: що бот порадив би 14 днів тому (тим самим способом:
+// середнє між темпом 60 днів і 14 днів) і скільки реально замовили за наступні 14 днів.
+// Рахуємо всі замовлення, крім скасованих (і з відмовами): так обидва періоди однакові.
+export async function forecastCheck() {
+  const { orders, bucket } = await load(DAYS + 14, 40);
+  const DAY = 86400_000;
+  const cut = Date.now() - 14 * DAY;
+  type Agg = { long: Map<string, number>; short: Map<string, number>; actual: Map<string, number> };
+  const models = new Map<string, Agg>();
+  const add = (m: Map<string, number>, k: string, n: number) => m.set(k, (m.get(k) ?? 0) + n);
+  for (const o of orders) {
+    if (bucket.get(o.status_id) === "canceled" || !o.created_at) continue;
+    const at = Date.parse(o.created_at.replace(" ", "T"));
+    if (!Number.isFinite(at)) continue;
+    for (const p of o.products ?? []) {
+      const { model, size } = splitSku(p.offer?.sku || p.name || "");
+      if (!model || size === "—") continue;
+      const a = models.get(model) ?? { long: new Map(), short: new Map(), actual: new Map() };
+      models.set(model, a);
+      const n = p.quantity || 1;
+      if (at >= cut) add(a.actual, size, n);
+      else {
+        add(a.long, size, n);
+        if (at >= cut - 14 * DAY) add(a.short, size, n);
+      }
+    }
+  }
+  const sum = (m: Map<string, number>) => [...m.values()].reduce((x, n) => x + n, 0);
+  const rows = [...models]
+    .map(([model, a]) => {
+      const sizes = new Set([...a.long.keys(), ...a.actual.keys()]);
+      let pred = 0, sizeErr = 0;
+      for (const sz of sizes) {
+        const p = ((a.long.get(sz) ?? 0) * 14 / DAYS + (a.short.get(sz) ?? 0)) / 2;
+        pred += p;
+        sizeErr += Math.abs(Math.round(p) - (a.actual.get(sz) ?? 0));
+      }
+      return { model, pred, actual: sum(a.actual), sizeErr, sizes: sizes.size, base: sum(a.long) };
+    })
+    .filter((r) => r.base >= 10)
+    .sort((x, y) => y.actual + y.pred - (x.actual + x.pred))
+    .slice(0, 12);
+  const out = ["<b>Перевірка прогнозу</b>", "<i>Що бот порадив би 14 днів тому → скільки реально замовили за ці 14 днів.</i>", ""];
+  let tp = 0, ta = 0, te = 0;
+  for (const r of rows) {
+    tp += r.pred; ta += r.actual; te += Math.abs(r.pred - r.actual);
+    const diff = r.actual ? Math.round(((r.pred - r.actual) / r.actual) * 100) : 0;
+    out.push(`<b>${esc(r.model)}</b>: прогноз ${Math.round(r.pred)}, реально ${r.actual} (${diff > 0 ? "+" : ""}${diff}%), по розмірах помилка ${r.sizeErr} пар`);
+  }
+  if (ta) out.push("", `<b>Разом:</b> прогноз ${Math.round(tp)}, реально ${ta}. Точність по моделях ~${Math.max(0, Math.round(100 - (te / ta) * 100))}%.`);
   return out.join("\n");
 }

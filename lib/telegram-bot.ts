@@ -10,7 +10,7 @@ import { createManualOrder, parseManualOrder } from "./manual-order";
 import { autoSendPickups, autoSendTtns } from "./shop-bot-jobs";
 import { createNewProduct, findProduct, groupPhotos, MAX_PHOTOS, parseNewProduct, photoUpdateSku, photoUrl, replacePhotos } from "./new-product";
 import { formatPrice } from "./format";
-import { DAYS, modelKey, modelList, sizeReport } from "./size-report";
+import { DAYS, forecastCheck, modelKey, modelList, sizeReport } from "./size-report";
 import { SUPPLIERS_BUTTON } from "./suppliers";
 
 export const CHECK_BUTTON = "📦 Перевірити склад";
@@ -496,4 +496,9 @@ export async function handleSizeModels() {
 
 export async function handleSizeReport(key: string) {
   await send(await sizeReport(key));
+}
+
+export async function handleForecastCheck() {
+  await send("Перевіряю прогноз на минулих замовленнях, це займе до хвилини…");
+  await send(await forecastCheck());
 }
