@@ -12,6 +12,7 @@ type Named = { id: number; name: string; alias?: string; is_closing_order?: bool
 type KOrder = {
   id: number;
   status_id: number;
+  created_at?: string;
   shipping?: { tracking_code?: string | null } | null;
   products?: { name?: string; quantity?: number; offer?: { sku?: string } | null }[] | null;
 };
@@ -142,6 +143,8 @@ export async function sizeReport(key: string) {
   // Стан → розмір → кількість, і номери замовлень для кожного стану.
   const byState = new Map<Bucket, Map<string, number>>();
   const ids = new Map<Bucket, Set<number>>();
+  const recent = new Map<string, number>(); // замовлення за останні 14 днів (без відмов)
+  const since = Date.now() - 14 * 86400_000;
   let name = key;
   for (const o of orders) {
     let b = bucket.get(o.status_id) ?? "waiting";
@@ -156,6 +159,8 @@ export async function sizeReport(key: string) {
       m.set(size, (m.get(size) ?? 0) + (p.quantity || 1));
       byState.set(b, m);
       ids.set(b, (ids.get(b) ?? new Set()).add(o.id));
+      const at = o.created_at ? Date.parse(o.created_at.replace(" ", "T")) : NaN;
+      if (b !== "refused" && at >= since) recent.set(size, (recent.get(size) ?? 0) + (p.quantity || 1));
     }
   }
 
@@ -196,17 +201,26 @@ export async function sizeReport(key: string) {
       for (const b of ["arrived", "transit"] as const)
         for (const [size, n] of byState.get(b) ?? []) pending.set(size, (pending.get(size) ?? 0) + n);
       const back = new Map([...pending].map(([size, n]) => [size, Math.round(n * rate)] as const).filter(([, k]) => k > 0));
+      // Темп на 2 тижні: середнє між останніми 14 днями і всіма 60 днями, з поправкою на сезон.
+      const perTwoWeeks = (size: string, n: number) => (((n * 14) / DAYS + (recent.get(size) ?? 0)) / 2) * season;
       const add = popular
         .filter(([, n]) => n >= 2)
-        .map(([size, n]) => [size, Math.ceil(((n * 14) / DAYS) * season) - (stock.get(size) ?? 0) - (back.get(size) ?? 0)] as const)
+        .map(([size, n]) => [size, Math.ceil(perTwoWeeks(size, n)) - (stock.get(size) ?? 0) - (back.get(size) ?? 0)] as const)
         .filter(([, k]) => k > 0);
+      const forecast2 = popular.reduce((sum, [size, n]) => sum + perTwoWeeks(size, n), 0);
+      const recentTotal = [...recent.values()].reduce((a, n) => a + n, 0);
+      out.push(
+        "",
+        `<b>Прогноз продажів:</b> тиждень ~${Math.round(forecast2 / 2)} пар, 2 тижні ~${Math.round(forecast2)} пар`,
+        `<i>За останні 14 днів замовили ${recentTotal} пар.</i>`,
+      );
       const addTotal = add.reduce((sum, [, k]) => sum + k, 0);
       if (back.size) out.push(`<b>Мабуть, повернуться з відмов:</b> ${sizesText(back)}`);
       out.push(
         add.length
           ? `<b>Порада добрати:</b> ${add.map(([size, k]) => `${esc(size)}-${k}`).join(", ")} (${addTotal} пар)`
           : "<b>Порада:</b> усіх розмірів на складі поки вистачає.",
-        `<i>Порада = скільки пар розміру розходиться за 2 тижні${season < 1 ? ` (${seasonNote(new Date())})` : ""} мінус склад мінус пари, які, мабуть, повернуться (відмов у цієї моделі ${Math.round(rate * 100)}%).</i>`,
+        `<i>Порада = прогноз продажів розміру на 2 тижні (темп останніх 14 днів і 60 днів${season < 1 ? `; ${seasonNote(new Date())}` : ""}) мінус склад мінус пари, які, мабуть, повернуться (відмов у цієї моделі ${Math.round(rate * 100)}%).</i>`,
       );
     }
   }
