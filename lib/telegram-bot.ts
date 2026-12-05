@@ -267,7 +267,7 @@ export async function handlePickups(origin: string, quiet = false) {
   await send(`📬 <b>Посилки чекають у відділенні, клієнт не забрав: ${list.length}</b>\nТоркніться тексту, щоб скопіювати, відкрийте Viber, Telegram або WhatsApp і вставте.`);
   for (const p of list) {
     await send(
-      `${p.final ? "⏰ <b>Друге нагадування</b>\n" : ""}<b>№${p.id}</b>${p.buyer ? ` · ${esc(p.buyer)}` : ""} · ${p.days}-й день у відділенні${p.ukr ? " Укрпошти (з дня зміни статусу в KeyCRM)" : ""}${p.storageFrom ? `, платне зберігання з ${esc(p.storageFrom)}` : ""}\n📞 <code>${esc(p.phone)}</code>\n\n<code>${esc(pickupText(p))}</code>`,
+      `${p.final ? "⏰ <b>Друге нагадування</b>\n" : ""}<b>№${p.id}</b>${p.buyer ? ` · ${esc(p.buyer)}` : ""} · ${p.days}-й день у відділенні${p.ukr ? " Укрпошти (з дня зміни статусу в KeyCRM)" : ""}${p.storageFrom ? `, платне зберігання з ${esc(p.storageFrom)}` : ""}\n📞 <code>${esc(p.phone)}</code>${p.items ? `\n👟 ${esc(p.items)}` : ""}\n\n<code>${esc(pickupText(p))}</code>`,
       {
         reply_markup: {
           inline_keyboard: [

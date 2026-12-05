@@ -25,14 +25,24 @@ type KOrder = {
   buyer?: { full_name?: string; phone?: string } | null;
   shipping?: { delivery_service_id?: number | null; tracking_code?: string | null; shipping_receive_point?: string | null } | null;
   tags?: Named[] | null;
+  products?: { name?: string; quantity?: number; offer?: { sku?: string } | null }[] | null;
 };
+// Артикул із розміром, як у KeyCRM («221 кор-42»), кілька пар через кому.
+const itemsOf = (o: KOrder) =>
+  (o.products ?? [])
+    .map((p) => {
+      const sku = (p.offer?.sku || p.name || "").trim();
+      return sku && (p.quantity ?? 1) > 1 ? `${sku} ×${p.quantity}` : sku;
+    })
+    .filter(Boolean)
+    .join(", ");
 type NpStatus = { Number: string; StatusCode: string; Status: string; ActualDeliveryDate?: string; DatePayedKeeping?: string };
 type List<T> = T[] | { data: T[] };
 const rows = <T>(r: List<T>) => (Array.isArray(r) ? r : r.data);
 const fresh = { cache: "no-store" as const };
 const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
 
-export type Pickup = { id: number; buyer: string; phone: string; ttn: string; point: string; days: number; storageFrom: string; ukr?: boolean; final?: boolean };
+export type Pickup = { id: number; buyer: string; phone: string; ttn: string; point: string; days: number; storageFrom: string; ukr?: boolean; final?: boolean; items?: string };
 
 // Час у KeyCRM в UTC: «2026-10-28 21:15:00» або ISO.
 const parseUtc = (v: string) => Date.parse(/[TZ+]/.test(v) ? v : v.replace(" ", "T") + "Z");
@@ -79,7 +89,7 @@ export async function pickupsWaiting(): Promise<Pickup[]> {
   const orders: KOrder[] = [];
   for (let page = 1; page <= 4; page++) {
     const res = await request<{ data: KOrder[]; next_page_url?: string | null }>(
-      `/order?filter[status_id]=${arrivedIds.join(",")}&include=buyer,shipping,tags&sort=-id&limit=50&page=${page}`,
+      `/order?filter[status_id]=${arrivedIds.join(",")}&include=buyer,shipping,tags,products.offer&sort=-id&limit=50&page=${page}`,
       fresh,
     );
     orders.push(...res.data);
@@ -105,6 +115,7 @@ export async function pickupsWaiting(): Promise<Pickup[]> {
         days: days + 1,
         storageFrom: "",
         ukr: true,
+        items: itemsOf(o),
       }];
     });
   const candidates = open.filter((o) => /^\d{14}$/.test(o.shipping!.tracking_code!.trim()) && !ukrIds.has(o.shipping?.delivery_service_id ?? -1));
@@ -127,6 +138,7 @@ export async function pickupsWaiting(): Promise<Pickup[]> {
         point: o.shipping?.shipping_receive_point?.trim() || "",
         days: days + 1,
         storageFrom: s.DatePayedKeeping?.slice(0, 10) ?? "",
+        items: itemsOf(o),
       }];
     });
   return due([...np, ...ukr], tagged);
