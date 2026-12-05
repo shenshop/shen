@@ -176,7 +176,7 @@ export async function handleTtnList(origin: string, statusId?: StatusListId) {
       (list.length > MAX ? `\nПоказую перші ${MAX}; після «✅ Надіслано» натисніть кнопку ще раз, щоб побачити решту.` : ""),
   );
   for (const n of list.slice(0, MAX)) {
-    await send(`<b>№${n.id}</b>${n.buyer ? ` · ${esc(n.buyer)}` : ""} · ${esc(n.phone)}\n\n<code>${esc(customerText(n))}</code>`, {
+    await send(`<b>№${n.id}</b>${n.buyer ? ` · ${esc(n.buyer)}` : ""} · ${esc(n.phone)}${n.items ? `\n👟 ${esc(n.items)}` : ""}\n\n<code>${esc(customerText(n))}</code>`, {
       link_preview_options: { is_disabled: true },
       reply_markup: {
         inline_keyboard: [

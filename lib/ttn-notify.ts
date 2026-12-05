@@ -17,6 +17,7 @@ type KOrder = {
   buyer?: { full_name?: string; phone?: string } | null;
   shipping?: { delivery_service_id?: number | null; tracking_code?: string | null } | null;
   tags?: Named[] | null;
+  products?: { name?: string; quantity?: number; offer?: { sku?: string } | null }[] | null;
 };
 type List<T> = T[] | { data: T[] };
 const rows = <T>(r: List<T>) => (Array.isArray(r) ? r : r.data);
@@ -31,7 +32,7 @@ function parseTime(v?: string) {
   return Date.parse(/[TZ+]/.test(v) ? v : v.replace(" ", "T") + "Z");
 }
 
-export type TtnNotice = { id: number; buyer: string; phone: string; ttn: string; nova: boolean; arrived?: boolean };
+export type TtnNotice = { id: number; buyer: string; phone: string; ttn: string; nova: boolean; arrived?: boolean; items?: string };
 
 // Id тегу не змінюється: запамʼятовуємо, щоб кожне «✅ Надіслано» коштувало 1 запит до KeyCRM, а не 2.
 let cachedTagId: number | null = null;
@@ -61,7 +62,7 @@ export async function ordersToNotify(statusId?: StatusListId): Promise<TtnNotice
   const orders: KOrder[] = [];
   for (let page = 1; page <= 3; page++) {
     const res = await request<List<KOrder> & { next_page_url?: string | null }>(
-      `/order?filter[status_id]=${ids.join(",")}&include=buyer,shipping.deliveryService,tags&sort=-id&limit=50&page=${page}`,
+      `/order?filter[status_id]=${ids.join(",")}&include=buyer,shipping.deliveryService,tags,products.offer&sort=-id&limit=50&page=${page}`,
       fresh,
     );
     orders.push(...rows(res));
@@ -91,6 +92,14 @@ export async function ordersToNotify(statusId?: StatusListId): Promise<TtnNotice
       ttn: o.shipping!.tracking_code!.trim(),
       nova: novaIds.has(o.shipping?.delivery_service_id ?? -1),
       arrived: statusId === 20,
+      // Артикул із розміром, як у KeyCRM («221 кор-42»), кілька пар через кому.
+      items: (o.products ?? [])
+        .map((p) => {
+          const sku = (p.offer?.sku || p.name || "").trim();
+          return sku && (p.quantity ?? 1) > 1 ? `${sku} ×${p.quantity}` : sku;
+        })
+        .filter(Boolean)
+        .join(", "),
     }));
 }
 
