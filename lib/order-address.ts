@@ -1,7 +1,7 @@
 import "server-only";
 import { request } from "./keycrm";
 import { cleanCity, NP_MARK, NP_WORD, UKR_WORD, ZIP } from "./manual-order";
-import { searchCities, searchWarehouses } from "./novaposhta";
+import { findWarehouse, searchCities } from "./novaposhta";
 
 // Доставка в існуюче замовлення одним рядком у боті (Дрон, 2026-12-07):
 //   «3767 Київ 74»              → Нова Пошта, Київ, відділення №74
@@ -71,14 +71,14 @@ async function parseDelivery(rest: string): Promise<{ delivery?: Delivery; error
       line = line.replace(t[0], " ");
     }
   }
-  line = line.replace(NP_WORD, " ").replace(/відділення|поштомат/gi, " ");
+  line = line.replace(NP_WORD, " ").replace(/відділення|поштомат|пункт(?:\s+(?:видачі|приймання-видачі))?|ппв/gi, " ");
   const city = cleanCity(words(line));
   if (!number) return { error: "Не бачу номер відділення. Напишіть, наприклад, «3767 Київ 74»." };
   if (!city) return { error: "Не бачу місто. Напишіть, наприклад, «3767 Київ 74»." };
   const list = await searchCities(city);
   const found = list.find((c) => norm(c.name) === norm(city)) ?? list[0];
   if (!found) return { error: `Нова Пошта не знайшла місто «${city}».` };
-  const warehouse = (await searchWarehouses(found.ref, number)).find((w) => w.number === number);
+  const warehouse = await findWarehouse(found.ref, number);
   if (!warehouse) return { error: `У місті ${found.name} немає відділення чи поштомата №${number}.` };
   return { delivery: { service: "novaposhta", city: found.name, warehouse: { name: warehouse.name, ref: warehouse.ref } } };
 }

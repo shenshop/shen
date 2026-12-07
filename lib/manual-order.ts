@@ -1,7 +1,7 @@
 import "server-only";
 import { request } from "./keycrm";
 import { normalizePhone } from "./format";
-import { searchCities, searchWarehouses } from "./novaposhta";
+import { findWarehouse, searchCities } from "./novaposhta";
 
 // Замовлення з повідомлення в боті (клієнт подзвонив або написав). Порядок будь-який, можна одним рядком:
 //   Житомирська обл. Смт. Хорошів Войцеховська Тетяна Іванівна Укрпошта 1 індекс 12101 .0960930843
@@ -231,8 +231,7 @@ export async function parseManualOrder(text: string): Promise<{ order?: ManualOr
       }
     }
     if (!found) return { error: cityQuery ? `Нова Пошта не знайшла місто «${cityQuery}».` : "Не зрозумів, яке місто. Напишіть, наприклад, «м. Київ, відділення 25»." };
-    const warehouses = await searchWarehouses(found.ref, number);
-    const warehouse = warehouses.find((w) => w.number === number);
+    const warehouse = await findWarehouse(found.ref, number);
     if (!warehouse) return { error: `У місті ${found.name} немає відділення чи поштомата №${number}.` };
     delivery = { service: "novaposhta", city: found.name, warehouse: { name: warehouse.name, ref: warehouse.ref } };
   }
