@@ -5,6 +5,7 @@ import { markRefusalDone, REASONS } from "@/lib/refusals";
 import { markReminded } from "@/lib/pickup-reminder";
 import { looksLikeOrder } from "@/lib/manual-order";
 import { looksLikeAddressUpdate } from "@/lib/order-address";
+import { handleExtend, handlePauseApply, handlePausePreview, handleResume, looksLikePause } from "@/lib/pause";
 import { relayOwnerReply } from "@/lib/shop-bot";
 import { handleSupplierAdd, handleSupplierDelete, handleSupplierDeleteAsk, handleSupplierHistory, handleSupplierPreview, handleSuppliers, handleSuppliersCsv, looksLikeSupplierEntry, SUPPLIERS_BUTTON } from "@/lib/suppliers";
 import { looksLikeProduct, photoUpdateSku, rememberPhoto } from "@/lib/new-product";
@@ -100,6 +101,15 @@ export async function POST(req: Request) {
         if (original?.text) await handleSupplierAdd(original.text, supadd[1] ? Number(supadd[1]) : undefined);
         else await telegram("sendMessage", { text: "⚠️ Не бачу вихідного повідомлення. Напишіть запис ще раз." });
       }
+      if (cb.data === "pause") {
+        const original = cb.message?.reply_to_message?.text;
+        if (original) await handlePauseApply(original);
+        else await telegram("sendMessage", { text: "⚠️ Не бачу вихідного повідомлення. Напишіть ще раз, наприклад «3767 пауза до 15.12»." });
+      }
+      const pres = cb.data?.match(/^pres:(\d+)$/);
+      if (pres) await handleResume(Number(pres[1]));
+      const pext = cb.data?.match(/^pext:(\d+)$/);
+      if (pext) await handleExtend(Number(pext[1]));
       if (cb.data === "setaddr") {
         const original = cb.message?.reply_to_message?.text;
         if (original) await handleAddressApply(original);
@@ -163,6 +173,7 @@ export async function POST(req: Request) {
       else if (looksLikeTtnReason(text)) await handleTtnReason(text);
       else if (looksLikeSupplierEntry(text)) await handleSupplierPreview(text, update.message!.message_id);
       else if (looksLikeProduct(text)) await handleProductPreview(text, update.message!.message_id, null);
+      else if (looksLikePause(text)) await handlePausePreview(text, update.message!.message_id);
       else if (looksLikeAddressUpdate(text)) await handleAddressPreview(text, update.message!.message_id);
       else if (looksLikeOrder(text)) await handleManualPreview(text, update.message!.message_id);
       else if (text === PICKUP_BUTTON || text.startsWith("/nezabraly")) await handlePickups(new URL(req.url).origin);

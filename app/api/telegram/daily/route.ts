@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { telegram } from "@/lib/telegram";
 import { handlePickups, remindUnsentTtns, webhookSecret } from "@/lib/telegram-bot";
 import { SITE_URL } from "@/lib/seo";
+import { remindPaused } from "@/lib/pause";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,12 @@ export async function POST(req: Request) {
   } catch (e) {
     console.error(e);
     await telegram("sendMessage", { text: `⚠️ Нагадування про ТТН: ${String(e instanceof Error ? e.message : e).slice(0, 300)}` });
+  }
+  try {
+    await remindPaused();
+  } catch (e) {
+    console.error(e);
+    await telegram("sendMessage", { text: `⚠️ Нагадування про паузи: ${String(e instanceof Error ? e.message : e).slice(0, 300)}` });
   }
   // Щоденний звіт про рекламу вимкнено на прохання Дрона (2026-11-25); статистика — кнопками в боті реклами.
   return NextResponse.json({ ok: true });
