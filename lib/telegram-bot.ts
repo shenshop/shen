@@ -166,7 +166,7 @@ export async function handleTtnList(origin: string, statusId?: StatusListId) {
     return send(
       `📮 Немає замовлень з ТТН, яким ще не надіслали номер.\n\n` +
         `${where}: ${stats.inStatus}, з ТТН і телефоном: ${stats.withTtn}, ` +
-        `без тегу «ТТН надіслано»: ${stats.notSent}, за останні 4 дні: ${stats.recent}` +
+        `без тегу «${statusId === 20 ? "Прибуло надіслано" : "ТТН надіслано"}»: ${stats.notSent}${statusId === 20 ? "" : `, за останні 4 дні: ${stats.recent}`}` +
         (stats.inStatus && !stats.withTtn ? `\n${esc(stats.sample)}` : ""),
     );
   }
@@ -181,7 +181,7 @@ export async function handleTtnList(origin: string, statusId?: StatusListId) {
       reply_markup: {
         inline_keyboard: [
           messengerButtons(n.phone, origin),
-          [{ text: "✅ Надіслано", callback_data: `sent:${n.id}` }],
+          [{ text: "✅ Надіслано", callback_data: `sent:${n.id}${n.arrived ? ":a" : ""}` }],
         ],
       },
     });
@@ -351,8 +351,8 @@ export async function handleManualCreate(originalText: string) {
   await send(`✅ Замовлення №${created.id} створено в KeyCRM: ${esc(order.name)}, ${order.items.length} ${order.items.length === 1 ? "пара" : order.items.length < 5 ? "пари" : "пар"}.`);
 }
 
-export async function handleSent(orderId: number) {
-  await markSent(orderId);
+export async function handleSent(orderId: number, arrived = false) {
+  await markSent(orderId, arrived);
 }
 
 // Те саме, що /api/revalidate: скидаємо збережені відповіді KeyCRM і готові сторінки,

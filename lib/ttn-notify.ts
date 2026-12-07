@@ -34,21 +34,30 @@ function parseTime(v?: string) {
 
 export type TtnNotice = { id: number; buyer: string; phone: string; ttn: string; nova: boolean; arrived?: boolean; items?: string };
 
-// Id тегу не змінюється: запамʼятовуємо, щоб кожне «✅ Надіслано» коштувало 1 запит до KeyCRM, а не 2.
-let cachedTagId: number | null = null;
-async function sentTagId() {
-  if (cachedTagId) return cachedTagId;
+// Тег «ТТН надіслано» — для «Передано в доставку» і «У дорозі»; окремий тег «Прибуло надіслано» — для «Прибуло у відділення»,
+// щоб після першого повідомлення клієнт з'явився ще раз, коли посилка прибуде (Дрон, 2026-12-07).
+const ARRIVED_TAG = "прибуло надіслано";
+// Id тегів не змінюються: запамʼятовуємо, щоб кожне «✅ Надіслано» коштувало 1 запит до KeyCRM, а не 2.
+const cachedTagIds = new Map<string, number>();
+async function tagId(name: string) {
+  const hit = cachedTagIds.get(name);
+  if (hit) return hit;
   const tags = rows(await request<List<Named>>("/order/tag?limit=50", fresh));
-  const id = tags.find((t) => norm(t.name) === SENT_TAG)?.id;
-  if (!id) throw new Error("У KeyCRM немає тегу «ТТН надіслано». Створіть його в налаштуваннях тегів замовлень.");
-  cachedTagId = id;
+  const id = tags.find((t) => norm(t.name) === name)?.id;
+  if (!id) {
+    const shown = name[0].toUpperCase() + name.slice(1);
+    throw new Error(`У KeyCRM немає тегу «${shown}». Створіть його в налаштуваннях тегів замовлень.`);
+  }
+  cachedTagIds.set(name, id);
   return id;
 }
+const sentTagId = (arrived = false) => tagId(arrived ? ARRIVED_TAG : SENT_TAG);
 
 export async function ordersToNotify(statusId?: StatusListId): Promise<TtnNotice[]> {
   // «Передано в доставку» у KeyCRM — статус №8 (за назвою шукати не можна: є схожі назви).
   // Замовлення, які змінювались за останні 4 дні (передали в доставку, поїхали), з ТТН і без тегу «ТТН надіслано» (Дрон, 2026-11-04).
-  const tagId = await sentTagId();
+  const arrivedList = statusId === 20;
+  const doneTag = await sentTagId(arrivedList);
   const services = rows(await request<List<Named>>("/order/delivery-service?limit=50", fresh));
   const novaIds = new Set(services.filter((s) => /^нп$|нова\s*пошта/i.test(s.name.trim())).map((s) => s.id));
 
@@ -69,9 +78,10 @@ export async function ordersToNotify(statusId?: StatusListId): Promise<TtnNotice
     if (Array.isArray(res) || !res.next_page_url) break;
   }
   const withTtn = orders.filter((o) => o.shipping?.tracking_code && o.buyer?.phone);
-  const notSent = withTtn.filter((o) => !(o.tags ?? []).some((t) => t.id === tagId));
+  const notSent = withTtn.filter((o) => !(o.tags ?? []).some((t) => t.id === doneTag));
   const since = Date.now() - RECENT_DAYS * 86400_000;
-  const recent = notSent.filter((o) => {
+  // «Прибуло у відділення» показуємо всі, без обмеження 4 днями: посилка там лежить недовго.
+  const recent = arrivedList ? notSent : notSent.filter((o) => {
     const t = parseTime(o.updated_at ?? o.created_at);
     return Number.isNaN(t) || t >= since;
   });
@@ -103,8 +113,8 @@ export async function ordersToNotify(statusId?: StatusListId): Promise<TtnNotice
     }));
 }
 
-export async function markSent(orderId: number) {
-  await request(`/order/${orderId}/tag/${await sentTagId()}`, { method: "POST", ...fresh });
+export async function markSent(orderId: number, arrived = false) {
+  await request(`/order/${orderId}/tag/${await sentTagId(arrived)}`, { method: "POST", ...fresh });
 }
 
 /** Номер для посилання у Viber: лише цифри, з кодом країни. */

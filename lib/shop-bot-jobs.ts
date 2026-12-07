@@ -14,7 +14,7 @@ export async function autoSendTtns(list?: Awaited<ReturnType<typeof ordersToNoti
   for (const n of list ?? (await ordersToNotify())) {
     if (!(await chatForOrder(n.id))) continue;
     if (await notifyOrderChat(n.id, customerText(n))) {
-      await markSent(n.id);
+      await markSent(n.id, n.arrived);
       done.push(n.id);
     }
   }

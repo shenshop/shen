@@ -62,9 +62,9 @@ export async function POST(req: Request) {
         await handleReasonButton(Number(why[1]), why[2]);
         return NextResponse.json({ ok: true });
       }
-      const sent = cb.data?.match(/^sent:(\d+)$/);
+      const sent = cb.data?.match(/^sent:(\d+)(:a)?$/);
       // Спочатку ставимо тег у KeyCRM, щоб позначка в чаті не зʼявилась, якщо тег не поставився.
-      if (sent) await handleSent(Number(sent[1]));
+      if (sent) await handleSent(Number(sent[1]), Boolean(sent[2]));
       const refused = cb.data?.match(/^refused:(\d+)$/);
       if (refused) await markRefusalDone(Number(refused[1]));
       const reminded = cb.data?.match(/^reminded:(\d+)(:f)?$/);
