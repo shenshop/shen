@@ -7,6 +7,7 @@ import { customerText, markSent, messengerButtons, ordersToNotify, stats, STATUS
 import { awaitingReason, findRefusalByTtn, REASONS, refusals, refusalText, saveRefusalReason } from "./refusals";
 import { pickupsWaiting, pickupText } from "./pickup-reminder";
 import { createManualOrder, parseManualOrder } from "./manual-order";
+import { applyAddressUpdate, describeDelivery, planAddressUpdate } from "./order-address";
 import { autoSendPickups, autoSendTtns } from "./shop-bot-jobs";
 import { createNewProduct, findProduct, groupPhotos, MAX_PHOTOS, parseNewProduct, photoUpdateSku, photoUrl, replacePhotos } from "./new-product";
 import { formatPrice } from "./format";
@@ -349,6 +350,32 @@ export async function handleManualCreate(originalText: string) {
   if (!order) return send(`⚠️ Замовлення не створено. ${esc(error ?? "")}`);
   const created = await createManualOrder(order);
   await send(`✅ Замовлення №${created.id} створено в KeyCRM: ${esc(order.name)}, ${order.items.length} ${order.items.length === 1 ? "пара" : order.items.length < 5 ? "пари" : "пар"}.`);
+}
+
+// Доставка в існуюче замовлення: «3767 Київ 74» або «3767 Київ 29016». Спершу перевірка, змінюємо після «Так».
+// Як і з новим замовленням, на «Так» беремо текст з повідомлення Дрона і розбираємо ще раз.
+export async function handleAddressPreview(text: string, messageId: number) {
+  const { plan, error } = await planAddressUpdate(text);
+  if (!plan) return send(`⚠️ Доставку не змінено. ${esc(error ?? "")}`, { reply_parameters: { message_id: messageId } });
+  await send(
+    [
+      `🚚 <b>Замовлення №${plan.orderId}</b>${plan.buyer ? ` · ${esc(plan.buyer)}` : ""}`,
+      plan.current ? `Було: ${esc(plan.current)}` : "Було: доставка не вказана",
+      `<b>Стане: ${esc(describeDelivery(plan.delivery))}</b>`,
+      "Зберегти в KeyCRM?",
+    ].join("\n"),
+    {
+      reply_parameters: { message_id: messageId },
+      reply_markup: { inline_keyboard: [[{ text: "✅ Так, зберегти", callback_data: "setaddr" }, { text: "Ні", callback_data: "cancel" }]] },
+    },
+  );
+}
+
+export async function handleAddressApply(originalText: string) {
+  const { plan, error } = await planAddressUpdate(originalText);
+  if (!plan) return send(`⚠️ Доставку не змінено. ${esc(error ?? "")}`);
+  await applyAddressUpdate(plan);
+  await send(`✅ №${plan.orderId}: записав у KeyCRM ${esc(describeDelivery(plan.delivery))}.`);
 }
 
 export async function handleSent(orderId: number, arrived = false) {

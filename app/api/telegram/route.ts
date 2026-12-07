@@ -4,10 +4,11 @@ import { seenUpdate } from "@/lib/tg-dedupe";
 import { markRefusalDone, REASONS } from "@/lib/refusals";
 import { markReminded } from "@/lib/pickup-reminder";
 import { looksLikeOrder } from "@/lib/manual-order";
+import { looksLikeAddressUpdate } from "@/lib/order-address";
 import { relayOwnerReply } from "@/lib/shop-bot";
 import { handleSupplierAdd, handleSupplierDelete, handleSupplierDeleteAsk, handleSupplierHistory, handleSupplierPreview, handleSuppliers, handleSuppliersCsv, looksLikeSupplierEntry, SUPPLIERS_BUTTON } from "@/lib/suppliers";
 import { looksLikeProduct, photoUpdateSku, rememberPhoto } from "@/lib/new-product";
-import { CHECK_BUTTON, handleCheck, handleMove, handleMoveNew, handleManualCreate, handleManualPreview, handleProductCreate, handleProductPreview, handlePhotoPreview, handlePhotoReplace, handlePickups, handleReasonButton, handleReasonText, handleRefresh, handleTtnReason, looksLikeTtnReason, handleRefusals, handleSent, handleForecastCheck, handleSizeModels, handleSizeReport, handleTtnList, STATUS_BUTTONS, KEYBOARD, PICKUP_BUTTON, REASON_PROMPT, REFRESH_BUTTON, REFUSALS_BUTTON, SIZES_BUTTON, TTN_BUTTON, webhookSecret } from "@/lib/telegram-bot";
+import { CHECK_BUTTON, handleAddressApply, handleAddressPreview, handleCheck, handleMove, handleMoveNew, handleManualCreate, handleManualPreview, handleProductCreate, handleProductPreview, handlePhotoPreview, handlePhotoReplace, handlePickups, handleReasonButton, handleReasonText, handleRefresh, handleTtnReason, looksLikeTtnReason, handleRefusals, handleSent, handleForecastCheck, handleSizeModels, handleSizeReport, handleTtnList, STATUS_BUTTONS, KEYBOARD, PICKUP_BUTTON, REASON_PROMPT, REFRESH_BUTTON, REFUSALS_BUTTON, SIZES_BUTTON, TTN_BUTTON, webhookSecret } from "@/lib/telegram-bot";
 
 export const dynamic = "force-dynamic";
 
@@ -99,6 +100,11 @@ export async function POST(req: Request) {
         if (original?.text) await handleSupplierAdd(original.text, supadd[1] ? Number(supadd[1]) : undefined);
         else await telegram("sendMessage", { text: "⚠️ Не бачу вихідного повідомлення. Напишіть запис ще раз." });
       }
+      if (cb.data === "setaddr") {
+        const original = cb.message?.reply_to_message?.text;
+        if (original) await handleAddressApply(original);
+        else await telegram("sendMessage", { text: "⚠️ Не бачу вихідного повідомлення. Напишіть номер замовлення і доставку ще раз." });
+      }
       if (cb.data === "mkorder") {
         const original = cb.message?.reply_to_message?.text;
         if (original) await handleManualCreate(original);
@@ -157,6 +163,7 @@ export async function POST(req: Request) {
       else if (looksLikeTtnReason(text)) await handleTtnReason(text);
       else if (looksLikeSupplierEntry(text)) await handleSupplierPreview(text, update.message!.message_id);
       else if (looksLikeProduct(text)) await handleProductPreview(text, update.message!.message_id, null);
+      else if (looksLikeAddressUpdate(text)) await handleAddressPreview(text, update.message!.message_id);
       else if (looksLikeOrder(text)) await handleManualPreview(text, update.message!.message_id);
       else if (text === PICKUP_BUTTON || text.startsWith("/nezabraly")) await handlePickups(new URL(req.url).origin);
       else if (text === REFRESH_BUTTON || text.startsWith("/refresh")) await handleRefresh();
