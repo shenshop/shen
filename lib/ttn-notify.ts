@@ -7,7 +7,7 @@ import { request } from "./keycrm";
 // «Передано в доставку» (8) і «У дорозі» (9): у обох посилка вже з ТТН.
 const SHIPPED_STATUS_IDS = [8, 9];
 const SENT_TAG = "ттн надіслано";
-const RECENT_DAYS = 4;
+const RECENT_DAYS = 5; // Дрон, 2026-12-08: було 4
 
 type Named = { id: number; name: string };
 type KOrder = {
@@ -55,7 +55,7 @@ const sentTagId = (arrived = false) => tagId(arrived ? ARRIVED_TAG : SENT_TAG);
 
 export async function ordersToNotify(statusId?: StatusListId): Promise<TtnNotice[]> {
   // «Передано в доставку» у KeyCRM — статус №8 (за назвою шукати не можна: є схожі назви).
-  // Замовлення, які змінювались за останні 4 дні (передали в доставку, поїхали), з ТТН і без тегу «ТТН надіслано» (Дрон, 2026-11-04).
+  // Замовлення, які змінювались за останні 5 днів (передали в доставку, поїхали), з ТТН і без тегу «ТТН надіслано» (Дрон, 2026-11-04).
   const arrivedList = statusId === 20;
   const doneTag = await sentTagId(arrivedList);
   const services = rows(await request<List<Named>>("/order/delivery-service?limit=50", fresh));
@@ -80,7 +80,7 @@ export async function ordersToNotify(statusId?: StatusListId): Promise<TtnNotice
   const withTtn = orders.filter((o) => o.shipping?.tracking_code && o.buyer?.phone);
   const notSent = withTtn.filter((o) => !(o.tags ?? []).some((t) => t.id === doneTag));
   const since = Date.now() - RECENT_DAYS * 86400_000;
-  // «Прибуло у відділення» показуємо всі, без обмеження 4 днями: посилка там лежить недовго.
+  // «Прибуло у відділення» показуємо всі, без обмеження 5 днями: посилка там лежить недовго.
   const recent = arrivedList ? notSent : notSent.filter((o) => {
     const t = parseTime(o.updated_at ?? o.created_at);
     return Number.isNaN(t) || t >= since;

@@ -166,7 +166,7 @@ export async function handleTtnList(origin: string, statusId?: StatusListId) {
     return send(
       `📮 Немає замовлень з ТТН, яким ще не надіслали номер.\n\n` +
         `${where}: ${stats.inStatus}, з ТТН і телефоном: ${stats.withTtn}, ` +
-        `без тегу «${statusId === 20 ? "Прибуло надіслано" : "ТТН надіслано"}»: ${stats.notSent}${statusId === 20 ? "" : `, за останні 4 дні: ${stats.recent}`}` +
+        `без тегу «${statusId === 20 ? "Прибуло надіслано" : "ТТН надіслано"}»: ${stats.notSent}${statusId === 20 ? "" : `, за останні 5 днів: ${stats.recent}`}` +
         (stats.inStatus && !stats.withTtn ? `\n${esc(stats.sample)}` : ""),
     );
   }
@@ -188,7 +188,7 @@ export async function handleTtnList(origin: string, statusId?: StatusListId) {
   }
 }
 
-// Щоденне нагадування (10:00 Київ): скільки замовлень за 4 дні без тегу «ТТН надіслано», по кожному статусу.
+// Щоденне нагадування (10:00 Київ): скільки замовлень за 5 днів без тегу «ТТН надіслано», по кожному статусу.
 export async function remindUnsentTtns() {
   const counts: [string, number][] = [];
   for (const [text, id] of Object.entries(STATUS_BUTTONS)) counts.push([text, (await ordersToNotify(id)).length]);
