@@ -21,9 +21,8 @@ export const REFUSALS_BUTTON = "↩️ Відмови";
 export const PICKUP_BUTTON = "📬 Не забрали";
 export const SIZES_BUTTON = "👟 Розміри по моделі";
 // Кнопки списку ТТН для Дрона за статусом KeyCRM.
+// Дрон, 2026-12-08: лишив тільки «Прибуло у відділення» (кнопки «Передано в доставку» і «У дорозі» прибрав).
 export const STATUS_BUTTONS: Record<string, StatusListId> = {
-  "🚚 Передано в доставку": 8,
-  "🛣 У дорозі": 9,
   "🏤 Прибуло у відділення": 20,
 };
 export const KEYBOARD = {
@@ -195,7 +194,7 @@ export async function remindUnsentTtns() {
   for (const [text, id] of Object.entries(STATUS_BUTTONS)) counts.push([text, (await ordersToNotify(id)).length]);
   if (!counts.some(([, n]) => n)) return;
   await send(
-    `⏰ <b>Клієнтам не надіслано ТТН</b> (останні 4 дні, без тегу «ТТН надіслано»):\n` +
+    `⏰ <b>Клієнтам не повідомили, що посилка прибула</b> (без тегу «Прибуло надіслано»):\n` +
       counts.filter(([, n]) => n).map(([text, n]) => `${text}: ${n}`).join("\n") +
       `\n\nНатисніть потрібну кнопку внизу, щоб побачити список.`,
   );
