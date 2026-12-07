@@ -1,7 +1,7 @@
 import "server-only";
 import { request } from "./keycrm";
 import { normalizePhone } from "./format";
-import { findWarehouse, searchCities } from "./novaposhta";
+import { findPoint } from "./novaposhta";
 
 // Замовлення з повідомлення в боті (клієнт подзвонив або написав). Порядок будь-який, можна одним рядком:
 //   Житомирська обл. Смт. Хорошів Войцеховська Тетяна Іванівна Укрпошта 1 індекс 12101 .0960930843
@@ -115,6 +115,8 @@ export const NP_WORD = /нова\s*пошта|(?<![а-яіїєґ])нп(?![а-я�
 const REGION = /[А-ЯІЇЄҐа-яіїєґʼ'’\-]+\s+(?:обл\.?|область|р-н\.?|район)(?![а-яіїєґ])/gi;
 // «Смт. Хорошів», «м. Київ», «с.Іванівка».
 const SETTLEMENT = /(?<![А-Яа-яІіЇїЄєҐґ])(?:[Сс]мт|[Пп]гт|[Мм]істо|[Сс]ело|[Сс]ел|[Мм]|[Сс]|[Гг])\.?\s*([А-ЯІЇЄҐ][а-яіїєґʼ'’\-]+)/;
+// «вулиця Незалежності, 164», «вул. Шевченка 5», «просп. Миру 10/2» — до кінця рядка або коми після номера будинку.
+const STREET = /(?<![а-яіїєґ])(?:вулиця|вул\.?|проспект|просп\.?|провулок|пров\.?|бульвар|бульв\.?|площа|пл\.)\s*[А-ЯІЇЄҐа-яіїєґʼ'’\-.\s]+?(?:,?\s*\d+[а-я]?(?:\/\d+)?)?(?=$|,|;)/gi;
 const SIZE_END = /(?<!\d)(?:3[3-9]|4[0-8])(?:[.,]5)?\s*(?:р\.?|розмір)?\s*$/i;
 const tidy = (s: string) => s.replace(/[,;:.]+/g, " ").replace(/\s+/g, " ").trim();
 const words = (s: string) => tidy(s).split(" ").filter((w) => /[а-яіїєґa-z]/i.test(w));
@@ -135,6 +137,8 @@ export async function parseManualOrder(text: string): Promise<{ order?: ManualOr
   const chunks: { text: string; hadPhone: boolean }[] = [];
   const places: { city: string; number: string }[] = []; // «Київ 25» — Нова Пошта старим форматом
   const failed: { line: string; error: string }[] = []; // рядки з розміром у кінці, що не підійшли до жодного товару
+  let region = ""; // «Рівненська область» — щоб із кількох Городищ узяти потрібне
+  let street = ""; // «вулиця Незалежності» — те саме, коли область не вказали
 
   for (const raw of splitLines(text)) {
     let line = raw;
@@ -174,13 +178,18 @@ export async function parseManualOrder(text: string): Promise<{ order?: ManualOr
       }
       line = line.replace(NP_WORD, " ");
     }
+    const r = line.match(/([А-ЯІЇЄҐа-яіїєґʼ'’\-]+)\s+(?:обл\.?|область)(?![а-яіїєґ])/i);
+    if (r) region ||= r[1];
     line = line.replace(REGION, " ");
+    // «вулиця Незалежності, 164» — адреса клієнта, для відділення не потрібна і не є імʼям.
+    for (const st of line.matchAll(STREET)) street ||= st[0].replace(/^(?:вулиця|вул\.?|проспект|просп\.?|провулок|пров\.?|бульвар|бульв\.?|площа|пл\.)\s*/i, "").replace(/[\d,/\s]+$/, "").trim();
+    line = line.replace(STREET, " ");
     const s = line.match(SETTLEMENT);
     if (s) {
       city ||= s[1];
       line = line.replace(s[0], " ");
     }
-    line = line.replace(/індекс|відділення/gi, " ");
+    line = line.replace(/індекс|відділення|пункт(?:\s+(?:видачі|приймання-видачі))?/gi, " ");
     // Рядок без цифр і букв після всього цього — порожній.
     if (words(line).length) {
       // «Київ 25» окремим рядком без жодних позначок — Нова Пошта старим форматом.
@@ -221,18 +230,19 @@ export async function parseManualOrder(text: string): Promise<{ order?: ManualOr
     if (!number) return { error: "Не знайшов доставку. Напишіть місто і номер відділення Нової Пошти («Київ 25») або «Укрпошта індекс 12101»." };
     // Місто без «м.»: беремо інший рядок або перевіряємо слова з імені — чи є таке місто в Новій Пошті.
     const guesses = cityQuery ? [cityQuery] : [...others.map((c) => c.text), ...nameWords.filter((w) => /^[А-ЯІЇЄҐ]/.test(w)).reverse()].slice(0, 5);
-    let found: { name: string; ref: string } | undefined;
+    let point: Awaited<ReturnType<typeof findPoint>> | undefined;
     for (const g of guesses) {
-      const list = await searchCities(cleanCity(g));
-      found = list.find((c) => norm(c.name) === norm(cleanCity(g))) ?? (cityQuery ? list[0] : undefined);
-      if (found) {
-        if (!cityQuery) nameWords = nameWords.filter((w) => norm(w) !== norm(g));
-        break;
-      }
+      const p = await findPoint(cleanCity(g), number, { region, street, exact: !cityQuery });
+      // Без «м.» місто вгадуємо зі слів: слово, якого немає в Новій Пошті, — не місто, пробуємо наступне.
+      if (!cityQuery && p.error && /не знайшла місто/.test(p.error)) continue;
+      point = p;
+      if (p.city && !cityQuery) nameWords = nameWords.filter((w) => norm(w) !== norm(g));
+      break;
     }
-    if (!found) return { error: cityQuery ? `Нова Пошта не знайшла місто «${cityQuery}».` : "Не зрозумів, яке місто. Напишіть, наприклад, «м. Київ, відділення 25»." };
-    const warehouse = await findWarehouse(found.ref, number);
-    if (!warehouse) return { error: `У місті ${found.name} немає відділення чи поштомата №${number}.` };
+    if (!point) return { error: cityQuery ? `Нова Пошта не знайшла місто «${cityQuery}».` : "Не зрозумів, яке місто. Напишіть, наприклад, «м. Київ, відділення 25»." };
+    if (!point.city || !point.warehouse) return { error: point.error };
+    const found = point.city;
+    const warehouse = point.warehouse;
     delivery = { service: "novaposhta", city: found.name, warehouse: { name: warehouse.name, ref: warehouse.ref } };
   }
 

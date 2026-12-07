@@ -52,3 +52,45 @@ export async function findWarehouse(cityRef: string, number: string): Promise<Np
   const w = data.find((x) => x.Number === number);
   return w && { ref: w.Ref, name: w.Description, number: w.Number, postomat: w.CategoryOfWarehouse === "Postomat" };
 }
+
+const base = (name: string) => apostrophe(name).replace(/\s*\(.*$/, "").trim().toLowerCase();
+
+/**
+ * Місто + номер відділення → конкретне відділення. Сіл з однаковою назвою багато («Городище» — 16 штук),
+ * тож звужуємо за областю і вулицею, якщо клієнт їх написав; якщо однаково лишається кілька — питаємо, а не вгадуємо.
+ */
+export async function findPoint(
+  city: string,
+  number: string,
+  hints: { region?: string; street?: string; exact?: boolean } = {},
+): Promise<{ city?: NpCity; warehouse?: NpWarehouse; error?: string }> {
+  const list = await searchCities(city);
+  const same = list.filter((c) => base(c.name) === base(city));
+  // exact — місто вгадуємо зі слів повідомлення: прізвище не має «схоже» збігтися з якимось селом.
+  let pool = same.length ? same : hints.exact ? [] : list.slice(0, 1);
+  if (!pool.length) return { error: `Нова Пошта не знайшла місто «${city}».` };
+  const region = (hints.region ?? "").trim().toLowerCase().slice(0, 5);
+  if (region) {
+    const r = pool.filter((c) => c.area.toLowerCase().startsWith(region) || c.name.toLowerCase().includes(region));
+    if (r.length) pool = r;
+  }
+  let found: { city: NpCity; warehouse: NpWarehouse }[] = [];
+  for (const c of pool.slice(0, 8)) {
+    const w = await findWarehouse(c.ref, number);
+    if (w) found.push({ city: c, warehouse: w });
+  }
+  const street = apostrophe(hints.street ?? "").trim().toLowerCase().slice(0, 5);
+  if (street && found.length > 1) {
+    const s = found.filter((f) => apostrophe(f.warehouse.name).toLowerCase().includes(street));
+    if (s.length) found = s;
+  }
+  if (!found.length) return { error: `У місті ${pool[0].name} немає відділення чи поштомата №${number}.` };
+  if (found.length > 1) {
+    return {
+      error: `Знайшов кілька населених пунктів «${city}» з відділенням №${number}: ${found
+        .map((f) => `${f.city.name}, ${f.city.area} обл. (${f.warehouse.name.replace(/^.*?:\s*/, "")})`)
+        .join("; ")}. Допишіть область або вулицю відділення.`,
+    };
+  }
+  return found[0];
+}
