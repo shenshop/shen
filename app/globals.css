@@ -349,3 +349,7 @@ legend { font-weight: 700; font-size: 20px; margin-bottom: 12px; padding: 0; }
   .header-inner .cart-btn { margin-left: -12px; }
   .header-inner a[aria-label="Пошук"] { margin-left: auto; }
 }
+
+.insole-guide { margin: 16px 0 0; }
+.insole-guide img, .insole-guide-img { display: block; width: 100%; height: auto; border-radius: 12px; }
+.insole-guide-img { margin: 12px 0 8px; }

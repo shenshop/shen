@@ -82,6 +82,9 @@ export default async function ProductPage({ params }: Props) {
                 {product.description.split("\n").map((line, i) => (line.trim() ? <p key={i}>{line}</p> : null))}
               </div>
             )}
+            <figure className="insole-guide">
+              <img src="/yak-miryaty-ustilku.jpg" width={1170} height={756} loading="lazy" alt="Як вибрати розмір: виміряйте довжину устілки зручного взуття до вигину, а якщо вигину немає, то цілком" />
+            </figure>
             <Link className="btn btn-light back-btn" href="/catalog">
               ← Повернутись до каталогу
             </Link>

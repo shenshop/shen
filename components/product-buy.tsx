@@ -152,6 +152,7 @@ export function ProductBuy({ product }: { product: Product }) {
                 ))}
               </tbody>
             </table>
+            <img className="insole-guide-img" src="/yak-miryaty-ustilku.jpg" width={1170} height={756} loading="lazy" alt="Як правильно виміряти устілку" />
             <p className="muted small">Не впевнені? Напишіть нам, підкажемо. Якщо не підійде, обміняємо протягом 14 днів.</p>
           </div>
         </div>
