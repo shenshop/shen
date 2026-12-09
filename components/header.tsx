@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useScrollLock } from "@/lib/scroll-lock";
 import { useCart } from "./cart";
-import { BagIcon, CloseIcon, MenuIcon } from "./icons";
+import { BagIcon, CloseIcon, MenuIcon, SearchIcon } from "./icons";
 import type { Category } from "@/lib/types";
 
 export function Header({ categories, shopName, contacts }: { categories: Category[]; shopName: string; contacts: React.ReactNode }) {
@@ -31,6 +31,9 @@ export function Header({ categories, shopName, contacts }: { categories: Categor
           <Link href="/catalog">Весь каталог</Link>
           <Link href="/#vidguky">Відгуки</Link>
         </nav>
+        <Link href="/poshuk" className="icon-btn" aria-label="Пошук">
+          <SearchIcon />
+        </Link>
         <button className="icon-btn cart-btn" onClick={() => setOpen(true)} aria-label={`Корзина, товарів: ${count}`}>
           <BagIcon />
           {count > 0 && <span className="badge">{count}</span>}
