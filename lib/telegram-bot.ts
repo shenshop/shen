@@ -292,28 +292,30 @@ export async function handleReturns() {
     return send("📥 Зараз немає повернень, які їдуть до вас, лежать у відділенні чи отримані за останні 3 дні.");
   }
   const parts: string[] = [];
+  const takenButtons = (p: ReturnParcel) => ({
+    reply_markup: {
+      inline_keyboard: [
+        p.taken
+          ? [{ text: "☑️ Забрав фізично", callback_data: "noop" }, { text: "↩ Помилково", callback_data: `retundo:${p.returnTtn}` }]
+          : [{ text: "✅ Забрав", callback_data: `rettake:${p.returnTtn}` }],
+      ],
+    },
+  });
   const taken = received.filter((p) => p.taken).length;
   if (received.length) {
     await send(
       `✅ <b>Отримані НП за сьогодні, вчора і позавчора: ${received.length}</b>${taken ? ` (вже забрав ${taken})` : ""}\nЗвірте з купкою і натисніть «Забрав» під кожною парою, яка в руках.`,
     );
-    for (const p of received.sort((a, b) => a.orderId - b.orderId)) {
-      await send(returnLine(p, `Отримано ${p.arrivedAt}`), {
-        reply_markup: {
-          inline_keyboard: [
-            p.taken
-              ? [{ text: "☑️ Забрав фізично", callback_data: "noop" }, { text: "↩ Помилково", callback_data: `retundo:${p.returnTtn}` }]
-              : [{ text: "✅ Забрав", callback_data: `rettake:${p.returnTtn}` }],
-          ],
-        },
-      });
-    }
+    for (const p of received.sort((a, b) => a.orderId - b.orderId)) await send(returnLine(p, `Отримано ${p.arrivedAt}`), takenButtons(p));
   }
   if (inBranch.length) {
-    parts.push(
-      `🏤 <b>Лежать у відділенні, треба забрати: ${inBranch.length}</b>\n\n` +
-        inBranch.map((p) => returnLine(p, `Прибула ${p.arrivedAt}${p.storageFrom ? `, платне зберігання з ${esc(p.storageFrom)}` : ""}${p.warehouse ? `\n${esc(p.warehouse)}` : ""}`)).join("\n\n"),
-    );
+    await send(`🏤 <b>Лежать у відділенні, треба забрати: ${inBranch.length}</b>\nЗабрали — натисніть «Забрав».`);
+    for (const p of inBranch.sort((a, b) => a.orderId - b.orderId)) {
+      await send(
+        returnLine(p, `Прибула ${p.arrivedAt}${p.storageFrom ? `, платне зберігання з ${esc(p.storageFrom)}` : ""}${p.warehouse ? `\n${esc(p.warehouse)}` : ""}`),
+        takenButtons(p),
+      );
+    }
   }
   if (travelling.length) {
     parts.push(

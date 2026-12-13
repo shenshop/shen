@@ -157,7 +157,10 @@ export async function returnsNow() {
       p.taken = Boolean(await kv().get(takenKey(r.Number)));
       p.isNew = !(await kv().get(seenKey(r.Number)));
       received.push(p);
-    } else if (IN_BRANCH.has(code)) inBranch.push(p);
+    } else if (IN_BRANCH.has(code)) {
+      p.taken = Boolean(await kv().get(takenKey(r.Number)));
+      inBranch.push(p);
+    }
     else travelling.push(p);
   }
   return { travelling, inBranch, received };
