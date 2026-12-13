@@ -9,7 +9,7 @@ import { settings } from "@/data/settings";
 // і де зараз ця ТТН повернення: їде, лежить у відділенні чи вже отримана.
 // Отримані показуємо один раз (позначка в KV), щоб список не дублювався.
 
-const DAYS = 40;
+const DAYS = 20;
 const RECEIVED_HOURS = 72; // отримані давніше не показуємо зовсім
 const IN_BRANCH = new Set(["7", "8"]);
 const RECEIVED = new Set(["9", "10", "11"]);
