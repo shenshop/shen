@@ -50,6 +50,7 @@ export type ReturnParcel = {
   status: string;
   createdAt: string; // коли створено повернення
   arrivedAt: string; // прибула у відділення / отримана
+  arrivedTs: number; // те саме числом, для сортування
   warehouse: string;
   storageFrom: string;
   isNew?: boolean; // отримана, а бот її ще не показував
@@ -147,6 +148,7 @@ export async function returnsNow() {
       status: r.Status,
       createdAt: dayMonth(d.LastCreatedOnTheBasisDateTime),
       arrivedAt: dayMonth(r.RecipientDateTime || r.ActualDeliveryDate),
+      arrivedTs: npTime(r.RecipientDateTime || r.ActualDeliveryDate) || 0,
       warehouse: r.WarehouseRecipient ?? "",
       storageFrom: r.DatePayedKeeping?.slice(0, 10) ?? "",
     };

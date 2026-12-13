@@ -292,6 +292,8 @@ export async function handleReturns() {
     return send("📥 Зараз немає повернень, які їдуть до вас, лежать у відділенні чи отримані за останні 3 дні.");
   }
   const parts: string[] = [];
+  // Від найстаріших до найновіших: 11.12, потім 12.12, потім 13.12.
+  const byDate = (a: ReturnParcel, b: ReturnParcel) => (a.arrivedTs || Infinity) - (b.arrivedTs || Infinity) || a.orderId - b.orderId;
   const takenButtons = (p: ReturnParcel) => ({
     reply_markup: {
       inline_keyboard: [
@@ -309,11 +311,11 @@ export async function handleReturns() {
     await send(
       `✅ <b>Отримані НП за сьогодні, вчора і позавчора: ${toCheck.length} не відмічено</b>${taken ? `, вже забрав ${taken}` : ""}${toCheck.length ? "\nЗвірте з купкою і натисніть «Забрав» під кожною парою, яка в руках." : ""}`,
     );
-    for (const p of toCheck.sort((a, b) => a.orderId - b.orderId)) await send(returnLine(p, `Отримано ${p.arrivedAt}`), takenButtons(p));
+    for (const p of toCheck.sort(byDate)) await send(returnLine(p, `Отримано ${p.arrivedAt}`), takenButtons(p));
   }
   if (branch.length) {
     await send(`🏤 <b>Лежать у відділенні, треба забрати: ${branch.length}</b>\nЗабрали — натисніть «Забрав».`);
-    for (const p of branch.sort((a, b) => a.orderId - b.orderId)) {
+    for (const p of branch.sort(byDate)) {
       await send(
         returnLine(p, `Прибула ${p.arrivedAt}${p.storageFrom ? `, платне зберігання з ${esc(p.storageFrom)}` : ""}${p.warehouse ? `\n${esc(p.warehouse)}` : ""}`),
         takenButtons(p),
