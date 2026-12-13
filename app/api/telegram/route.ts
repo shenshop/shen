@@ -9,7 +9,7 @@ import { handleExtend, handlePauseApply, handlePausePreview, handleResume, looks
 import { relayOwnerReply } from "@/lib/shop-bot";
 import { handleSupplierAdd, handleSupplierDelete, handleSupplierDeleteAsk, handleSupplierHistory, handleSupplierPreview, handleSuppliers, handleSuppliersCsv, looksLikeSupplierEntry, SUPPLIERS_BUTTON } from "@/lib/suppliers";
 import { looksLikeProduct, photoUpdateSku, rememberPhoto } from "@/lib/new-product";
-import { CHECK_BUTTON, handleAddressApply, handleAddressPreview, handleCheck, handleMove, handleMoveNew, handleManualCreate, handleManualPreview, handleProductCreate, handleProductPreview, handlePhotoPreview, handlePhotoReplace, handlePickups, handleReturns, RETURNS_BUTTON, handleReasonButton, handleReasonText, handleRefresh, handleTtnReason, looksLikeTtnReason, handleRefusals, handleSent, handleForecastCheck, handleSizeModels, handleSizeReport, handleTtnList, STATUS_BUTTONS, KEYBOARD, PICKUP_BUTTON, REASON_PROMPT, REFRESH_BUTTON, REFUSALS_BUTTON, SIZES_BUTTON, TTN_BUTTON, webhookSecret } from "@/lib/telegram-bot";
+import { CHECK_BUTTON, handleAddressApply, handleAddressPreview, handleCheck, handleMove, handleMoveNew, handleManualCreate, handleManualPreview, handleProductCreate, handleProductPreview, handlePhotoPreview, handlePhotoReplace, handlePickups, handleReturns, handleReturnTaken, RETURNS_BUTTON, handleReasonButton, handleReasonText, handleRefresh, handleTtnReason, looksLikeTtnReason, handleRefusals, handleSent, handleForecastCheck, handleSizeModels, handleSizeReport, handleTtnList, STATUS_BUTTONS, KEYBOARD, PICKUP_BUTTON, REASON_PROMPT, REFRESH_BUTTON, REFUSALS_BUTTON, SIZES_BUTTON, TTN_BUTTON, webhookSecret } from "@/lib/telegram-bot";
 
 export const dynamic = "force-dynamic";
 
@@ -54,6 +54,8 @@ export async function POST(req: Request) {
       if (cb.data === "supcsv") return (await handleSuppliersCsv(), NextResponse.json({ ok: true }));
       const supdel = cb.data?.match(/^supdel:(\d+):(\d+)$/);
       if (supdel) return (await handleSupplierDeleteAsk(Number(supdel[1]), Number(supdel[2])), NextResponse.json({ ok: true }));
+      const ret = cb.data?.match(/^ret(take|undo):(\d{14})$/);
+      if (ret) return (await handleReturnTaken(ret[2], cb.message?.message_id, ret[1] === "undo"), NextResponse.json({ ok: true }));
       if (cb.data?.startsWith("sz:")) {
         await handleSizeReport(cb.data.slice(3));
         return NextResponse.json({ ok: true });

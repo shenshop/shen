@@ -19,6 +19,7 @@ const GONE = new Set(["2", "3"]); // видалена / номер не знай
 type KV = { get(k: string): Promise<string | null>; put(k: string, v: string, o?: { expirationTtl?: number }): Promise<void> };
 const kv = () => (getCloudflareContext().env as unknown as { NEXT_INC_CACHE_KV: KV }).NEXT_INC_CACHE_KV;
 const seenKey = (ttn: string) => `return:seen:${ttn}`;
+const takenKey = (ttn: string) => `return:taken:${ttn}`;
 
 type KOrder = {
   id: number;
@@ -52,6 +53,7 @@ export type ReturnParcel = {
   warehouse: string;
   storageFrom: string;
   isNew?: boolean; // отримана, а бот її ще не показував
+  taken?: boolean; // Дрон натиснув «Забрав»: пара фізично в нього
 };
 
 const fresh = { cache: "no-store" as const };
@@ -151,7 +153,9 @@ export async function returnsNow() {
     const code = String(r.StatusCode);
     if (RECEIVED.has(code)) {
       const t = npTime(r.RecipientDateTime || r.ActualDeliveryDate);
-      if (!Number.isNaN(t) && kyivDay(t) < fromDay) continue;
+      // Не забрані фізично показуємо, поки не натисне «Забрав», навіть якщо НП закрила їх давно.
+      p.taken = Boolean(await kv().get(takenKey(r.Number)));
+      if (p.taken && !Number.isNaN(t) && kyivDay(t) < fromDay) continue;
       p.isNew = !(await kv().get(seenKey(r.Number)));
       received.push(p);
     } else if (IN_BRANCH.has(code)) inBranch.push(p);
@@ -163,4 +167,9 @@ export async function returnsNow() {
 // Отримані, які вже показали: наступного разу без позначки «нова».
 export async function markReturnsSeen(list: ReturnParcel[]) {
   for (const p of list) await kv().put(seenKey(p.returnTtn), "1", { expirationTtl: 60 * 86400 });
+}
+
+// «Забрав»: пара повернення фізично в Дрона. undo — якщо натиснув помилково.
+export async function markReturnTaken(ttn: string, undo = false) {
+  await kv().put(takenKey(ttn), undo ? "" : "1", { expirationTtl: undo ? 60 : 90 * 86400 });
 }

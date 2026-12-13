@@ -6,7 +6,7 @@ import { buildPlan, MAX_MOVES, moveNewOrder, moveOrders, type PlannedOrder } fro
 import { customerText, markSent, messengerButtons, ordersToNotify, stats, STATUS_LISTS, type StatusListId } from "./ttn-notify";
 import { awaitingReason, findRefusalByTtn, REASONS, refusals, refusalText, saveRefusalReason } from "./refusals";
 import { pickupsWaiting, pickupText } from "./pickup-reminder";
-import { markReturnsSeen, returnsNow, type ReturnParcel } from "./returns";
+import { markReturnsSeen, markReturnTaken, returnsNow, type ReturnParcel } from "./returns";
 import { createManualOrder, parseManualOrder } from "./manual-order";
 import { applyAddressUpdate, describeDelivery, planAddressUpdate } from "./order-address";
 import { autoSendPickups, autoSendTtns } from "./shop-bot-jobs";
@@ -289,14 +289,21 @@ const returnLine = (p: ReturnParcel, when: string) =>
 export async function handleReturns() {
   const { travelling, inBranch, received } = await returnsNow();
   if (!travelling.length && !inBranch.length && !received.length) {
-    return send("📥 Зараз немає повернень, які їдуть до вас, лежать у відділенні чи отримані за останні 3 дні.");
+    return send("📥 Зараз немає повернень, які їдуть до вас, лежать у відділенні чи отримані й не забрані.");
   }
   const parts: string[] = [];
+  const notTaken = received.filter((p) => !p.taken);
+  const taken = received.filter((p) => p.taken);
   if (received.length) {
-    parts.push(
-      `✅ <b>Отримані за сьогодні, вчора і позавчора: ${received.length}</b>${received.some((p) => p.isNew) ? ` (🆕 нових: ${received.filter((p) => p.isNew).length})` : ""}\nНП пише «отримано». Звірте з купкою, яку забрали. Чого немає — питайте у відділенні.\n\n` +
-        received.map((p) => returnLine(p, `Отримано ${p.arrivedAt}`)).join("\n\n"),
+    await send(
+      `✅ <b>Отримані НП: не забрані ${notTaken.length}${taken.length ? `, вже забрав ${taken.length}` : ""}</b>${notTaken.some((p) => p.isNew) ? ` (🆕 нових: ${notTaken.filter((p) => p.isNew).length})` : ""}\nНП пише «отримано». Звірте з купкою і натисніть «Забрав» під кожною парою, яка в руках. Не забрані висять у списку, доки не натиснете.`,
     );
+    for (const p of notTaken) {
+      await send(returnLine(p, `Отримано ${p.arrivedAt}`), {
+        reply_markup: { inline_keyboard: [[{ text: "✅ Забрав", callback_data: `rettake:${p.returnTtn}` }]] },
+      });
+    }
+    if (taken.length) parts.push(`☑️ <b>Вже забрав (за 3 дні): ${taken.length}</b>\n` + taken.map((p) => `№${p.orderId}${p.items ? ` · ${esc(p.items)}` : ""}`).join("\n"));
   }
   if (inBranch.length) {
     parts.push(
@@ -323,6 +330,20 @@ export async function handleReturns() {
     if (chunk) await send(chunk);
   }
   await markReturnsSeen(received.filter((p) => p.isNew));
+}
+
+export async function handleReturnTaken(ttn: string, messageId: number | undefined, undo: boolean) {
+  await markReturnTaken(ttn, undo);
+  if (messageId) {
+    await telegram("editMessageReplyMarkup", {
+      message_id: messageId,
+      reply_markup: {
+        inline_keyboard: undo
+          ? [[{ text: "✅ Забрав", callback_data: `rettake:${ttn}` }]]
+          : [[{ text: "☑️ Забрав фізично", callback_data: "noop" }, { text: "↩ Помилково", callback_data: `retundo:${ttn}` }]],
+      },
+    });
+  }
 }
 
 // Причина відмови: кнопка з готовою причиною або «Своя» — тоді бот просить написати текст у відповідь.
