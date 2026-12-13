@@ -301,16 +301,19 @@ export async function handleReturns() {
       ],
     },
   });
+  // Відмічені «Забрав» (у відділенні чи вже отримані) більше не показуємо, лише рахуємо.
   const taken = received.filter((p) => p.taken).length;
+  const toCheck = received.filter((p) => !p.taken);
+  const branch = inBranch.filter((p) => !p.taken);
   if (received.length) {
     await send(
-      `✅ <b>Отримані НП за сьогодні, вчора і позавчора: ${received.length}</b>${taken ? ` (вже забрав ${taken})` : ""}\nЗвірте з купкою і натисніть «Забрав» під кожною парою, яка в руках.`,
+      `✅ <b>Отримані НП за сьогодні, вчора і позавчора: ${toCheck.length} не відмічено</b>${taken ? `, вже забрав ${taken}` : ""}${toCheck.length ? "\nЗвірте з купкою і натисніть «Забрав» під кожною парою, яка в руках." : ""}`,
     );
-    for (const p of received.sort((a, b) => a.orderId - b.orderId)) await send(returnLine(p, `Отримано ${p.arrivedAt}`), takenButtons(p));
+    for (const p of toCheck.sort((a, b) => a.orderId - b.orderId)) await send(returnLine(p, `Отримано ${p.arrivedAt}`), takenButtons(p));
   }
-  if (inBranch.length) {
-    await send(`🏤 <b>Лежать у відділенні, треба забрати: ${inBranch.length}</b>\nЗабрали — натисніть «Забрав».`);
-    for (const p of inBranch.sort((a, b) => a.orderId - b.orderId)) {
+  if (branch.length) {
+    await send(`🏤 <b>Лежать у відділенні, треба забрати: ${branch.length}</b>\nЗабрали — натисніть «Забрав».`);
+    for (const p of branch.sort((a, b) => a.orderId - b.orderId)) {
       await send(
         returnLine(p, `Прибула ${p.arrivedAt}${p.storageFrom ? `, платне зберігання з ${esc(p.storageFrom)}` : ""}${p.warehouse ? `\n${esc(p.warehouse)}` : ""}`),
         takenButtons(p),
