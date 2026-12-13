@@ -6,6 +6,7 @@ import { buildPlan, MAX_MOVES, moveNewOrder, moveOrders, type PlannedOrder } fro
 import { customerText, markSent, messengerButtons, ordersToNotify, stats, STATUS_LISTS, type StatusListId } from "./ttn-notify";
 import { awaitingReason, findRefusalByTtn, REASONS, refusals, refusalText, saveRefusalReason } from "./refusals";
 import { pickupsWaiting, pickupText } from "./pickup-reminder";
+import { markReturnsSeen, returnsNow, type ReturnParcel } from "./returns";
 import { createManualOrder, parseManualOrder } from "./manual-order";
 import { applyAddressUpdate, describeDelivery, planAddressUpdate } from "./order-address";
 import { autoSendPickups, autoSendTtns } from "./shop-bot-jobs";
@@ -20,6 +21,7 @@ export const REFRESH_BUTTON = "🔄 Оновити сайт";
 export const REFUSALS_BUTTON = "↩️ Відмови";
 export const PICKUP_BUTTON = "📬 Не забрали";
 export const SIZES_BUTTON = "👟 Розміри по моделі";
+export const RETURNS_BUTTON = "📥 Повернення";
 // Кнопки списку ТТН для Дрона за статусом KeyCRM.
 // Дрон, 2026-12-08: лишив тільки «Прибуло у відділення» (кнопки «Передано в доставку» і «У дорозі» прибрав).
 export const STATUS_BUTTONS: Record<string, StatusListId> = {
@@ -31,7 +33,7 @@ export const KEYBOARD = {
     Object.keys(STATUS_BUTTONS).map((text) => ({ text })),
     [{ text: REFUSALS_BUTTON }, { text: PICKUP_BUTTON }],
     [{ text: SIZES_BUTTON }, { text: SUPPLIERS_BUTTON }],
-    [{ text: REFRESH_BUTTON }],
+    [{ text: RETURNS_BUTTON }, { text: REFRESH_BUTTON }],
   ],
   resize_keyboard: true,
 };
@@ -278,6 +280,49 @@ export async function handlePickups(origin: string, quiet = false) {
       },
     );
   }
+}
+
+// Повернення НП: що їде назад, що лежить у відділенні, що отримано (отримані — один раз).
+const returnLine = (p: ReturnParcel, when: string) =>
+  `<b>№${p.orderId}</b>${p.buyer ? ` · ${esc(p.buyer)}` : ""}${p.items ? `\n👟 ${esc(p.items)}` : ""}\nПовернення <code>${esc(p.returnTtn)}</code> (первинна <code>${esc(p.ttn)}</code>)${when ? `\n${when}` : ""}`;
+
+export async function handleReturns() {
+  const { travelling, inBranch, received } = await returnsNow();
+  if (!travelling.length && !inBranch.length && !received.length) {
+    return send("📥 Зараз немає повернень, які їдуть до вас, і нових отриманих.");
+  }
+  const parts: string[] = [];
+  if (received.length) {
+    parts.push(
+      `✅ <b>Отримані (нові з минулого разу): ${received.length}</b>\nНП пише «отримано». Звірте з купкою, яку забрали. Чого немає — питайте у відділенні.\n\n` +
+        received.map((p) => returnLine(p, `Отримано ${p.arrivedAt}`)).join("\n\n"),
+    );
+  }
+  if (inBranch.length) {
+    parts.push(
+      `🏤 <b>Лежать у відділенні, треба забрати: ${inBranch.length}</b>\n\n` +
+        inBranch.map((p) => returnLine(p, `Прибула ${p.arrivedAt}${p.storageFrom ? `, платне зберігання з ${esc(p.storageFrom)}` : ""}${p.warehouse ? `\n${esc(p.warehouse)}` : ""}`)).join("\n\n"),
+    );
+  }
+  if (travelling.length) {
+    parts.push(
+      `🚚 <b>Їдуть назад до вас: ${travelling.length}</b>\n\n` +
+        travelling.map((p) => returnLine(p, `${esc(p.status)}${p.createdAt ? ` · повернення від ${p.createdAt}` : ""}`)).join("\n\n"),
+    );
+  }
+  // Telegram приймає до 4096 символів: шлемо частинами.
+  for (const part of parts) {
+    let chunk = "";
+    for (const block of part.split("\n\n")) {
+      if (chunk && chunk.length + block.length > 3800) {
+        await send(chunk);
+        chunk = "";
+      }
+      chunk += (chunk ? "\n\n" : "") + block;
+    }
+    if (chunk) await send(chunk);
+  }
+  await markReturnsSeen(received);
 }
 
 // Причина відмови: кнопка з готовою причиною або «Своя» — тоді бот просить написати текст у відповідь.
