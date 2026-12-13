@@ -7,10 +7,11 @@ import { settings } from "@/data/settings";
 // («повернення відправлення 2045…») і везе посилку назад до нас.
 // Беремо замовлення KeyCRM за останні DAYS днів з ТТН НП, питаємо в НП, чи створено на них повернення,
 // і де зараз ця ТТН повернення: їде, лежить у відділенні чи вже отримана.
-// Отримані показуємо один раз (позначка в KV), щоб список не дублювався.
+// Шукаємо серед замовлень за DAYS днів, а показуємо поточний стан ТТН повернення.
 
 const DAYS = 20;
-const RECEIVED_HOURS = 72; // отримані давніше не показуємо зовсім
+// Отримані: за сьогодні, вчора і позавчора (у понеділок видно суботу й неділю).
+const RECEIVED_DAYS = 2;
 const IN_BRANCH = new Set(["7", "8"]);
 const RECEIVED = new Set(["9", "10", "11"]);
 const GONE = new Set(["2", "3"]); // видалена / номер не знайдено
@@ -50,6 +51,7 @@ export type ReturnParcel = {
   arrivedAt: string; // прибула у відділення / отримана
   warehouse: string;
   storageFrom: string;
+  isNew?: boolean; // отримана, а бот її ще не показував
 };
 
 const fresh = { cache: "no-store" as const };
@@ -128,7 +130,8 @@ export async function returnsNow() {
   const travelling: ReturnParcel[] = [];
   const inBranch: ReturnParcel[] = [];
   const received: ReturnParcel[] = [];
-  const now = Date.now();
+  const kyivDay = (t: number) => new Date(t).toLocaleDateString("sv-SE", { timeZone: "Europe/Kyiv" });
+  const fromDay = kyivDay(Date.now() - RECEIVED_DAYS * 86400_000);
   for (const d of made) {
     const o = byTtn.get(d.Number);
     const r = rets.get(d.LastCreatedOnTheBasisNumber!);
@@ -148,8 +151,8 @@ export async function returnsNow() {
     const code = String(r.StatusCode);
     if (RECEIVED.has(code)) {
       const t = npTime(r.RecipientDateTime || r.ActualDeliveryDate);
-      if (!Number.isNaN(t) && now - t > RECEIVED_HOURS * 3600_000) continue;
-      if (await kv().get(seenKey(r.Number))) continue;
+      if (!Number.isNaN(t) && kyivDay(t) < fromDay) continue;
+      p.isNew = !(await kv().get(seenKey(r.Number)));
       received.push(p);
     } else if (IN_BRANCH.has(code)) inBranch.push(p);
     else travelling.push(p);
@@ -157,7 +160,7 @@ export async function returnsNow() {
   return { travelling, inBranch, received };
 }
 
-// Отримані показали — більше не показуємо.
+// Отримані, які вже показали: наступного разу без позначки «нова».
 export async function markReturnsSeen(list: ReturnParcel[]) {
   for (const p of list) await kv().put(seenKey(p.returnTtn), "1", { expirationTtl: 60 * 86400 });
 }

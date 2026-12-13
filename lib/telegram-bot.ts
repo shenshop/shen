@@ -284,17 +284,17 @@ export async function handlePickups(origin: string, quiet = false) {
 
 // Повернення НП: що їде назад, що лежить у відділенні, що отримано (отримані — один раз).
 const returnLine = (p: ReturnParcel, when: string) =>
-  `<b>№${p.orderId}</b>${p.buyer ? ` · ${esc(p.buyer)}` : ""}${p.items ? `\n👟 ${esc(p.items)}` : ""}\nПовернення <code>${esc(p.returnTtn)}</code> (первинна <code>${esc(p.ttn)}</code>)${when ? `\n${when}` : ""}`;
+  `${p.isNew ? "🆕 " : ""}<b>№${p.orderId}</b>${p.buyer ? ` · ${esc(p.buyer)}` : ""}${p.items ? `\n👟 ${esc(p.items)}` : ""}\nПовернення <code>${esc(p.returnTtn)}</code> (первинна <code>${esc(p.ttn)}</code>)${when ? `\n${when}` : ""}`;
 
 export async function handleReturns() {
   const { travelling, inBranch, received } = await returnsNow();
   if (!travelling.length && !inBranch.length && !received.length) {
-    return send("📥 Зараз немає повернень, які їдуть до вас, і нових отриманих.");
+    return send("📥 Зараз немає повернень, які їдуть до вас, лежать у відділенні чи отримані за останні 3 дні.");
   }
   const parts: string[] = [];
   if (received.length) {
     parts.push(
-      `✅ <b>Отримані (нові з минулого разу): ${received.length}</b>\nНП пише «отримано». Звірте з купкою, яку забрали. Чого немає — питайте у відділенні.\n\n` +
+      `✅ <b>Отримані за сьогодні, вчора і позавчора: ${received.length}</b>${received.some((p) => p.isNew) ? ` (🆕 нових: ${received.filter((p) => p.isNew).length})` : ""}\nНП пише «отримано». Звірте з купкою, яку забрали. Чого немає — питайте у відділенні.\n\n` +
         received.map((p) => returnLine(p, `Отримано ${p.arrivedAt}`)).join("\n\n"),
     );
   }
@@ -322,7 +322,7 @@ export async function handleReturns() {
     }
     if (chunk) await send(chunk);
   }
-  await markReturnsSeen(received);
+  await markReturnsSeen(received.filter((p) => p.isNew));
 }
 
 // Причина відмови: кнопка з готовою причиною або «Своя» — тоді бот просить написати текст у відповідь.
