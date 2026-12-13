@@ -153,9 +153,8 @@ export async function returnsNow() {
     const code = String(r.StatusCode);
     if (RECEIVED.has(code)) {
       const t = npTime(r.RecipientDateTime || r.ActualDeliveryDate);
-      // Не забрані фізично показуємо, поки не натисне «Забрав», навіть якщо НП закрила їх давно.
+      if (Number.isNaN(t) || kyivDay(t) < fromDay) continue;
       p.taken = Boolean(await kv().get(takenKey(r.Number)));
-      if (p.taken && !Number.isNaN(t) && kyivDay(t) < fromDay) continue;
       p.isNew = !(await kv().get(seenKey(r.Number)));
       received.push(p);
     } else if (IN_BRANCH.has(code)) inBranch.push(p);

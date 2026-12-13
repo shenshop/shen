@@ -289,21 +289,25 @@ const returnLine = (p: ReturnParcel, when: string) =>
 export async function handleReturns() {
   const { travelling, inBranch, received } = await returnsNow();
   if (!travelling.length && !inBranch.length && !received.length) {
-    return send("📥 Зараз немає повернень, які їдуть до вас, лежать у відділенні чи отримані й не забрані.");
+    return send("📥 Зараз немає повернень, які їдуть до вас, лежать у відділенні чи отримані за останні 3 дні.");
   }
   const parts: string[] = [];
-  const notTaken = received.filter((p) => !p.taken);
-  const taken = received.filter((p) => p.taken);
+  const taken = received.filter((p) => p.taken).length;
   if (received.length) {
     await send(
-      `✅ <b>Отримані НП: не забрані ${notTaken.length}${taken.length ? `, вже забрав ${taken.length}` : ""}</b>${notTaken.some((p) => p.isNew) ? ` (🆕 нових: ${notTaken.filter((p) => p.isNew).length})` : ""}\nНП пише «отримано». Звірте з купкою і натисніть «Забрав» під кожною парою, яка в руках. Не забрані висять у списку, доки не натиснете.`,
+      `✅ <b>Отримані НП за сьогодні, вчора і позавчора: ${received.length}</b>${taken ? ` (вже забрав ${taken})` : ""}\nЗвірте з купкою і натисніть «Забрав» під кожною парою, яка в руках.`,
     );
-    for (const p of notTaken) {
+    for (const p of received.sort((a, b) => a.orderId - b.orderId)) {
       await send(returnLine(p, `Отримано ${p.arrivedAt}`), {
-        reply_markup: { inline_keyboard: [[{ text: "✅ Забрав", callback_data: `rettake:${p.returnTtn}` }]] },
+        reply_markup: {
+          inline_keyboard: [
+            p.taken
+              ? [{ text: "☑️ Забрав фізично", callback_data: "noop" }, { text: "↩ Помилково", callback_data: `retundo:${p.returnTtn}` }]
+              : [{ text: "✅ Забрав", callback_data: `rettake:${p.returnTtn}` }],
+          ],
+        },
       });
     }
-    if (taken.length) parts.push(`☑️ <b>Вже забрав (за 3 дні): ${taken.length}</b>\n` + taken.map((p) => `№${p.orderId}${p.items ? ` · ${esc(p.items)}` : ""}`).join("\n"));
   }
   if (inBranch.length) {
     parts.push(
