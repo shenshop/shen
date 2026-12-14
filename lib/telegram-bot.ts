@@ -6,7 +6,7 @@ import { buildPlan, MAX_MOVES, moveNewOrder, moveOrders, type PlannedOrder } fro
 import { customerText, markSent, messengerButtons, ordersToNotify, stats, STATUS_LISTS, type StatusListId } from "./ttn-notify";
 import { awaitingReason, findRefusalByTtn, REASONS, refusals, refusalText, saveRefusalReason } from "./refusals";
 import { pickupsWaiting, pickupText } from "./pickup-reminder";
-import { markReturnsSeen, markReturnTaken, returnsNow, type ReturnParcel } from "./returns";
+import { markReturnsSeen, markReturnTaken, returnsAudit, returnsNow, type ReturnParcel } from "./returns";
 import { createManualOrder, parseManualOrder } from "./manual-order";
 import { applyAddressUpdate, describeDelivery, planAddressUpdate } from "./order-address";
 import { autoSendPickups, autoSendTtns } from "./shop-bot-jobs";
@@ -352,6 +352,24 @@ export async function handleReturns() {
     if (chunk) await send(chunk);
   }
   await markReturnsSeen(received.filter((p) => p.isNew));
+}
+
+// /zvirka: отримані повернення, згруповані за статусом KeyCRM — щоб знайти ті, що не повернулись на склад.
+export async function handleReturnsAudit() {
+  await send("🔎 Звіряю повернення з KeyCRM, це може зайняти до хвилини…");
+  const { days, byStatus } = await returnsAudit();
+  if (!byStatus.size) return send(`🔎 За ${days} днів отриманих повернень не знайшов.`);
+  const total = [...byStatus.values()].reduce((n, l) => n + l.length, 0);
+  let text = `🔎 <b>Повернення, які НП віддала (замовлення за ${days} днів): ${total}</b>\nЗгруповано за статусом у KeyCRM. Якщо статус не той, що повертає пару на склад, — це і є «зайва» пара в офісі.`;
+  for (const [status, list] of [...byStatus.entries()].sort((a, b) => a[1].length - b[1].length)) {
+    const block = `\n\n<b>${esc(status)}: ${list.length}</b>\n` + list.sort((a, b) => a.orderId - b.orderId).map((x) => `№${x.orderId} · ${esc(x.items)}${x.received ? ` · отримано ${x.received}` : ""}`).join("\n");
+    if (text.length + block.length > 3800) {
+      await send(text);
+      text = "";
+    }
+    text += block;
+  }
+  if (text) await send(text);
 }
 
 export async function handleReturnTaken(ttn: string, messageId: number | undefined, undo: boolean) {
