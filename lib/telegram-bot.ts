@@ -300,7 +300,7 @@ const returnLine = (p: ReturnParcel, when: string) =>
 export async function handleReturns() {
   const { travelling, inBranch, received } = await returnsNow();
   if (!travelling.length && !inBranch.length && !received.length) {
-    return send("📥 Зараз немає повернень, які їдуть до вас, лежать у відділенні чи отримані за останні 3 дні.");
+    return send("📥 Зараз немає повернень, які їдуть до вас, лежать у відділенні чи отримані й не відмічені.");
   }
   const parts: string[] = [];
   // Від найстаріших до найновіших: 11.12, потім 12.12, потім 13.12.
@@ -320,7 +320,7 @@ export async function handleReturns() {
   const branch = inBranch.filter((p) => !p.taken);
   if (received.length) {
     await send(
-      `✅ <b>Отримані НП за сьогодні, вчора і позавчора: ${toCheck.length} не відмічено</b>${taken ? `, вже забрав ${taken}` : ""}${toCheck.length ? "\nЗвірте з купкою і натисніть «Забрав» під кожною парою, яка в руках." : ""}`,
+      `✅ <b>Отримані НП, не відмічені: ${toCheck.length}</b>${taken ? `, вже забрав ${taken}` : ""}${toCheck.length ? "\nЗвірте з купкою і натисніть «Забрав» під кожною парою, яка в руках." : ""}`,
     );
     for (const p of toCheck.sort(byDate)) await send(returnLine(p, `Отримано ${p.arrivedAt}`), takenButtons(p));
   }

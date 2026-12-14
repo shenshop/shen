@@ -155,8 +155,9 @@ export async function returnsNow() {
     const code = String(r.StatusCode);
     if (RECEIVED.has(code)) {
       const t = npTime(r.RecipientDateTime || r.ActualDeliveryDate);
-      if (Number.isNaN(t) || kyivDay(t) < fromDay) continue;
+      // Дрон, 2026-12-14: не відмічені «Забрав» показуємо без обмеження за датою, доки не відмітить.
       p.taken = Boolean(await kv().get(takenKey(r.Number)));
+      if (p.taken && (Number.isNaN(t) || kyivDay(t) < fromDay)) continue;
       p.isNew = !(await kv().get(seenKey(r.Number)));
       received.push(p);
     } else if (IN_BRANCH.has(code)) {
