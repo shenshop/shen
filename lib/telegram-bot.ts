@@ -20,6 +20,9 @@ export const TTN_BUTTON = "📮 ТТН клієнтам";
 export const REFRESH_BUTTON = "🔄 Оновити сайт";
 export const REFUSALS_BUTTON = "↩️ Відмови";
 export const PICKUP_BUTTON = "📬 Не забрали";
+// Дрон, 2026-12-14: «Не забрали» розділив на дві кнопки — 3-й день і 5-й день.
+export const PICKUP3_BUTTON = "📬 3-й день у відділенні";
+export const PICKUP5_BUTTON = "⏰ 5-й день у відділенні";
 export const SIZES_BUTTON = "👟 Розміри по моделі";
 export const RETURNS_BUTTON = "📥 Повернення";
 // Кнопки списку ТТН для Дрона за статусом KeyCRM.
@@ -31,9 +34,10 @@ export const KEYBOARD = {
   keyboard: [
     [{ text: CHECK_BUTTON }, { text: TTN_BUTTON }],
     Object.keys(STATUS_BUTTONS).map((text) => ({ text })),
-    [{ text: REFUSALS_BUTTON }, { text: PICKUP_BUTTON }],
+    [{ text: PICKUP3_BUTTON }, { text: PICKUP5_BUTTON }],
+    [{ text: REFUSALS_BUTTON }, { text: RETURNS_BUTTON }],
     [{ text: SIZES_BUTTON }, { text: SUPPLIERS_BUTTON }],
-    [{ text: RETURNS_BUTTON }, { text: REFRESH_BUTTON }],
+    [{ text: REFRESH_BUTTON }],
   ],
   resize_keyboard: true,
 };
@@ -261,12 +265,19 @@ async function sendRefusal(r: Awaited<ReturnType<typeof refusals>>["list"][numbe
 }
 
 // Посилки, що лежать у відділенні з 3-го дня. quiet: щоденна перевірка мовчить, коли список порожній.
-export async function handlePickups(origin: string, quiet = false) {
-  const all = await pickupsWaiting();
+// which: "first" — перше нагадування (3-й–4-й день), "final" — 5-й день і далі; без нього — обидва.
+export async function handlePickups(origin: string, quiet = false, which?: "first" | "final") {
+  const all = (await pickupsWaiting()).filter((p) => !which || (which === "final") === Boolean(p.final));
   const auto = new Set(await autoSendPickups(all));
   const list = all.filter((p) => !auto.has(p.id));
-  if (!list.length) return quiet ? undefined : send("📬 Немає посилок, які лежать у відділенні 3-й день і довше.");
-  await send(`📬 <b>Посилки чекають у відділенні, клієнт не забрав: ${list.length}</b>\nТоркніться тексту, щоб скопіювати, відкрийте Viber, Telegram або WhatsApp і вставте.`);
+  const empty = which === "first"
+    ? "📬 Немає посилок, яким треба нагадати на 3-й день."
+    : which === "final"
+    ? "⏰ Немає посилок, яким треба нагадати на 5-й день."
+    : "📬 Немає посилок, які лежать у відділенні 3-й день і довше.";
+  if (!list.length) return quiet ? undefined : send(empty);
+  const title = which === "first" ? "📬 <b>3-й день у відділенні, нагадати" : which === "final" ? "⏰ <b>5-й день у відділенні, останнє нагадування" : "📬 <b>Посилки чекають у відділенні, клієнт не забрав";
+  await send(`${title}: ${list.length}</b>\nТоркніться тексту, щоб скопіювати, відкрийте Viber, Telegram або WhatsApp і вставте.`);
   for (const p of list) {
     await send(
       `${p.final ? "⏰ <b>Друге нагадування</b>\n" : ""}<b>№${p.id}</b>${p.buyer ? ` · ${esc(p.buyer)}` : ""} · ${p.days}-й день у відділенні${p.ukr ? " Укрпошти (з дня зміни статусу в KeyCRM)" : ""}${p.storageFrom ? `, платне зберігання з ${esc(p.storageFrom)}` : ""}\n📞 <code>${esc(p.phone)}</code>${p.items ? `\n👟 ${esc(p.items)}` : ""}\n\n<code>${esc(pickupText(p))}</code>`,

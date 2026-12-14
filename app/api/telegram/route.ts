@@ -9,7 +9,7 @@ import { handleExtend, handlePauseApply, handlePausePreview, handleResume, looks
 import { relayOwnerReply } from "@/lib/shop-bot";
 import { handleSupplierAdd, handleSupplierDelete, handleSupplierDeleteAsk, handleSupplierHistory, handleSupplierPreview, handleSuppliers, handleSuppliersCsv, looksLikeSupplierEntry, SUPPLIERS_BUTTON } from "@/lib/suppliers";
 import { looksLikeProduct, photoUpdateSku, rememberPhoto } from "@/lib/new-product";
-import { CHECK_BUTTON, handleAddressApply, handleAddressPreview, handleCheck, handleMove, handleMoveNew, handleManualCreate, handleManualPreview, handleProductCreate, handleProductPreview, handlePhotoPreview, handlePhotoReplace, handlePickups, handleReturns, handleReturnTaken, RETURNS_BUTTON, handleReasonButton, handleReasonText, handleRefresh, handleTtnReason, looksLikeTtnReason, handleRefusals, handleSent, handleForecastCheck, handleSizeModels, handleSizeReport, handleTtnList, STATUS_BUTTONS, KEYBOARD, PICKUP_BUTTON, REASON_PROMPT, REFRESH_BUTTON, REFUSALS_BUTTON, SIZES_BUTTON, TTN_BUTTON, webhookSecret } from "@/lib/telegram-bot";
+import { CHECK_BUTTON, handleAddressApply, handleAddressPreview, handleCheck, handleMove, handleMoveNew, handleManualCreate, handleManualPreview, handleProductCreate, handleProductPreview, handlePhotoPreview, handlePhotoReplace, handlePickups, handleReturns, handleReturnTaken, RETURNS_BUTTON, handleReasonButton, handleReasonText, handleRefresh, handleTtnReason, looksLikeTtnReason, handleRefusals, handleSent, handleForecastCheck, handleSizeModels, handleSizeReport, handleTtnList, STATUS_BUTTONS, KEYBOARD, PICKUP_BUTTON, PICKUP3_BUTTON, PICKUP5_BUTTON, REASON_PROMPT, REFRESH_BUTTON, REFUSALS_BUTTON, SIZES_BUTTON, TTN_BUTTON, webhookSecret } from "@/lib/telegram-bot";
 
 export const dynamic = "force-dynamic";
 
@@ -178,6 +178,8 @@ export async function POST(req: Request) {
       else if (looksLikePause(text)) await handlePausePreview(text, update.message!.message_id);
       else if (looksLikeAddressUpdate(text)) await handleAddressPreview(text, update.message!.message_id);
       else if (looksLikeOrder(text)) await handleManualPreview(text, update.message!.message_id);
+      else if (text === PICKUP3_BUTTON || text.startsWith("/den3")) await handlePickups(new URL(req.url).origin, false, "first");
+      else if (text === PICKUP5_BUTTON || text.startsWith("/den5")) await handlePickups(new URL(req.url).origin, false, "final");
       else if (text === PICKUP_BUTTON || text.startsWith("/nezabraly")) await handlePickups(new URL(req.url).origin);
       else if (text === RETURNS_BUTTON || text.startsWith("/povernennia")) await handleReturns();
       else if (text === REFRESH_BUTTON || text.startsWith("/refresh")) await handleRefresh();
