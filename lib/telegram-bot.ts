@@ -35,9 +35,9 @@ export const KEYBOARD = {
     [{ text: CHECK_BUTTON }, { text: TTN_BUTTON }],
     Object.keys(STATUS_BUTTONS).map((text) => ({ text })),
     [{ text: PICKUP3_BUTTON }, { text: PICKUP5_BUTTON }],
-    [{ text: REFUSALS_BUTTON }, { text: RETURNS_BUTTON }],
-    [{ text: SIZES_BUTTON }, { text: SUPPLIERS_BUTTON }],
-    [{ text: REFRESH_BUTTON }],
+    // «↩️ Відмови» прибрано з клавіатури (Дрон, 2026-12-14): картки відмов приходять самі; команда /vidmovy лишилась.
+    [{ text: RETURNS_BUTTON }, { text: SIZES_BUTTON }],
+    [{ text: SUPPLIERS_BUTTON }, { text: REFRESH_BUTTON }],
   ],
   resize_keyboard: true,
 };
