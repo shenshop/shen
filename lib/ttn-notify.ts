@@ -78,7 +78,9 @@ export async function ordersToNotify(statusId?: StatusListId): Promise<TtnNotice
     if (Array.isArray(res) || !res.next_page_url) break;
   }
   const withTtn = orders.filter((o) => o.shipping?.tracking_code && o.buyer?.phone);
-  const notSent = withTtn.filter((o) => !(o.tags ?? []).some((t) => t.id === doneTag));
+  // «Прибуло у відділення»: якщо вже нагадали на 3-й чи 5-й день (тег «Нагадали забрати»), клієнт знає — не показуємо (Дрон, 2026-12-15).
+  const remindedTag = arrivedList ? await tagId("нагадали забрати").catch(() => undefined) : undefined;
+  const notSent = withTtn.filter((o) => !(o.tags ?? []).some((t) => t.id === doneTag || (remindedTag && t.id === remindedTag)));
   const since = Date.now() - RECENT_DAYS * 86400_000;
   // «Прибуло у відділення» показуємо всі, без обмеження 5 днями: посилка там лежить недовго.
   const recent = arrivedList ? notSent : notSent.filter((o) => {
