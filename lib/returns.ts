@@ -12,6 +12,7 @@ import { settings } from "@/data/settings";
 const DAYS = 20;
 // Отримані: за сьогодні, вчора і позавчора (у понеділок видно суботу й неділю).
 const RECEIVED_DAYS = 2;
+const TAKEN_SINCE = "2026-12-14";
 const IN_BRANCH = new Set(["7", "8"]);
 const RECEIVED = new Set(["9", "10", "11"]);
 const GONE = new Set(["2", "3"]); // видалена / номер не знайдено
@@ -159,6 +160,8 @@ export async function returnsNow() {
       // Дрон, 2026-12-14: не відмічені «Забрав» показуємо без обмеження за датою, доки не відмітить.
       p.taken = Boolean(await kv().get(takenKey(r.Number)));
       if (p.taken && (Number.isNaN(t) || kyivDay(t) < fromDay)) continue;
+      // Отримані до початку відміток не показуємо: Дрон почав відмічати «Забрав» 14.12.2026.
+      if (Number.isNaN(t) || kyivDay(t) < TAKEN_SINCE) continue;
       p.isNew = !(await kv().get(seenKey(r.Number)));
       received.push(p);
     } else if (IN_BRANCH.has(code)) {
