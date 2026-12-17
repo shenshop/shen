@@ -1,5 +1,6 @@
 import "server-only";
 import { telegram } from "@/lib/telegram";
+import { newClaudeKey } from "@/lib/claude-key";
 import { markRefusalDone, REASONS } from "@/lib/refusals";
 import { markReminded } from "@/lib/pickup-reminder";
 import { looksLikeOrder } from "@/lib/manual-order";
@@ -155,6 +156,11 @@ export async function handleOwnerUpdate(update: OwnerUpdate, origin: string) {
       // /start лише повертає кнопки внизу чату (якщо чат очистили або кнопки згорнулись).
       if (text.startsWith("/start") || text.startsWith("/knopky")) {
         await telegram("sendMessage", { text: "Кнопки повернув 👇", reply_markup: KEYBOARD });
+      } else if (text.startsWith("/claudekey")) {
+        await telegram("sendMessage", {
+          parse_mode: "HTML",
+          text: `🔑 Новий ключ для Claude (старий більше не працює):\n\n<code>${await newClaudeKey()}</code>\n\nВставте його в налаштуваннях середовища Claude: Network secret для khoda.com.ua, заголовок x-claude-key. Нікому не пересилайте.`,
+        });
       } else if (text === CHECK_BUTTON || text.startsWith("/sklad")) await handleCheck();
       else if (text === TTN_BUTTON || text.startsWith("/ttn")) await handleTtnList(origin);
       else if (Object.hasOwn(STATUS_BUTTONS, text)) await handleTtnList(origin, STATUS_BUTTONS[text]);

@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { captureTelegram, telegram, telegramCall } from "@/lib/telegram";
 import { handleOwnerUpdate } from "@/lib/owner-update";
+import { claudeKeyMatches } from "@/lib/claude-key";
 
 export const dynamic = "force-dynamic";
 
 // Вхід для Claude: ті самі команди й кнопки, що й у Telegram-боті власника, але без телефона.
-// Захищено секретом CLAUDE_API_KEY (Cloudflare). Усе, що бот відповідає, Дрон бачить у Telegram,
+// Захищено ключем з lib/claude-key.ts (команда боту /claudekey). Усе, що бот відповідає, Дрон бачить у Telegram,
 // а Claude отримує те саме у відповіді (тексти, номери повідомлень, кнопки).
 //
 // Команда:  POST {"text": "прихід ..."}  — як повідомлення Дрона боту.
@@ -13,21 +14,15 @@ export const dynamic = "force-dynamic";
 //           message_id — повідомлення бота з кнопкою; reply_to_* — команда, на яку бот відповів цією кнопкою.
 type Body = { text?: string; button?: string; message_id?: number; reply_to_message_id?: number; reply_to_text?: string };
 
-function authorized(req: Request) {
-  const key = process.env.CLAUDE_API_KEY;
-  const got = req.headers.get("x-claude-key") ?? "";
-  if (!key || key.length < 24 || got.length !== key.length) return false;
-  let diff = 0;
-  for (let i = 0; i < key.length; i++) diff |= key.charCodeAt(i) ^ got.charCodeAt(i);
-  return diff === 0;
-}
-
 export async function POST(req: Request) {
-  if (!authorized(req)) return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
+  if (!(await claudeKeyMatches(req.headers.get("x-claude-key") ?? ""))) return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
   const body = (await req.json().catch(() => ({}))) as Body;
   const chat = { id: Number(process.env.TELEGRAM_CHAT_ID) };
   const origin = new URL(req.url).origin;
   const text = body.text?.trim();
+
+  // Ключ міняє лише Дрон сам у Telegram.
+  if (text?.startsWith("/claudekey")) return NextResponse.json({ ok: false, error: "only the owner can rotate the key" }, { status: 403 });
 
   if (text) {
     // Показуємо Дрону команду в чаті бота: точно тим самим текстом, щоб кнопки під відповіддю працювали і в нього.
