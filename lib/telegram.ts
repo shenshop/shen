@@ -1,4 +1,5 @@
 import "server-only";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { formatPrice } from "./format";
 import type { OrderRequest } from "./types";
 
@@ -62,15 +63,40 @@ export function orderPhotos(order: OrderRequest) {
   return [...new Set(order.items.map((i) => i.image).filter((u) => u.startsWith("http")))].slice(0, 10);
 }
 
-export async function telegram(method: string, body: object) {
+// Коли команду дає Claude (/api/claude), записуємо все, що бот надіслав, щоб повернути це у відповіді.
+export type SentToOwner = { method: string; message_id?: number; text?: string; buttons?: string[][]; ok: boolean };
+const captured = new AsyncLocalStorage<SentToOwner[]>();
+export async function captureTelegram(fn: () => Promise<void>) {
+  const log: SentToOwner[] = [];
+  await captured.run(log, fn);
+  return log;
+}
+
+export async function telegramCall(method: string, body: object) {
   const res = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/${method}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ chat_id: process.env.TELEGRAM_CHAT_ID, ...body }),
   });
   // Telegram відповідає помилкою, а не винятком: пишемо її в логи Cloudflare, щоб було видно, що не дійшло.
-  if (!res.ok) console.error(`Telegram ${method}: ${res.status} ${(await res.text().catch(() => "")).slice(0, 300)}`);
-  return res.ok;
+  if (!res.ok) console.error(`Telegram ${method}: ${res.status} ${(await res.clone().text().catch(() => "")).slice(0, 300)}`);
+  const data = (await res.json().catch(() => ({}))) as { result?: { message_id?: number } };
+  const log = captured.getStore();
+  if (log && method !== "answerCallbackQuery") {
+    const b = body as { text?: string; caption?: string; reply_markup?: { inline_keyboard?: { text: string; callback_data?: string; url?: string }[][] } };
+    log.push({
+      method,
+      ok: res.ok,
+      message_id: data.result?.message_id,
+      text: b.text ?? b.caption,
+      buttons: b.reply_markup?.inline_keyboard?.map((row) => row.map((k) => `${k.text} → ${k.callback_data ?? k.url ?? ""}`)),
+    });
+  }
+  return { ok: res.ok, messageId: data.result?.message_id };
+}
+
+export async function telegram(method: string, body: object) {
+  return (await telegramCall(method, body)).ok;
 }
 
 // Надсилає текст замовлення, а з ним фото товарів. Якщо фото не пройде,
