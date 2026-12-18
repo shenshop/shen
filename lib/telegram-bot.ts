@@ -9,6 +9,7 @@ import { pickupsWaiting, pickupText } from "./pickup-reminder";
 import { markReturnsSeen, markReturnTaken, returnsNow, type ReturnParcel } from "./returns";
 import { createManualOrder, parseManualOrder } from "./manual-order";
 import { applyAddressUpdate, describeDelivery, planAddressUpdate } from "./order-address";
+import { applyRedirect, planRedirect } from "./np-redirect";
 import { autoSendPickups, autoSendTtns } from "./shop-bot-jobs";
 import { createNewProduct, findProduct, groupPhotos, MAX_PHOTOS, parseNewProduct, photoUpdateSku, photoUrl, replacePhotos } from "./new-product";
 import { formatPrice } from "./format";
@@ -463,6 +464,32 @@ export async function handleAddressApply(originalText: string) {
   if (!plan) return send(`⚠️ Доставку не змінено. ${esc(error ?? "")}`);
   await applyAddressUpdate(plan);
   await send(`✅ №${plan.orderId}: записав у KeyCRM ${esc(describeDelivery(plan.delivery))}.`);
+}
+
+// Переадресація посилки в дорозі: «Переадресуй 20451620900494 Чудель 1». Спершу перевірка, заявка в НП після «Так».
+export async function handleRedirectPreview(text: string, messageId: number) {
+  const { plan, error } = await planRedirect(text);
+  if (!plan) return send(`⚠️ Не переадресовано. ${esc(error ?? "")}`, { reply_parameters: { message_id: messageId } });
+  await send(
+    [
+      `🔀 <b>ТТН ${plan.ttn}</b>${plan.recipient ? ` · ${esc(plan.recipient)}` : ""}`,
+      plan.now ? `Зараз: ${esc(plan.now)}` : "",
+      `<b>Стане: ${esc(plan.city)}, ${esc(plan.warehouse.name)}</b>`,
+      `Переадресацію оплачує: ${plan.senderPays ? "відправник (безготівково)" : "отримувач"}`,
+      "Створити заявку в Новій Пошті? Послуга платна.",
+    ].filter(Boolean).join("\n"),
+    {
+      reply_parameters: { message_id: messageId },
+      reply_markup: { inline_keyboard: [[{ text: "✅ Так, переадресувати", callback_data: "redir" }, { text: "Ні", callback_data: "cancel" }]] },
+    },
+  );
+}
+
+export async function handleRedirectApply(originalText: string) {
+  const { plan, error } = await planRedirect(originalText);
+  if (!plan) return send(`⚠️ Не переадресовано. ${esc(error ?? "")}`);
+  const order = await applyRedirect(plan);
+  await send(`✅ ТТН ${plan.ttn} переадресовано: ${esc(plan.city)}, ${esc(plan.warehouse.name)}.${order?.Number ? ` Заявка НП №${esc(order.Number)}.` : ""}`);
 }
 
 export async function handleSent(orderId: number, arrived = false) {

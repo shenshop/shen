@@ -5,11 +5,12 @@ import { markRefusalDone, REASONS } from "@/lib/refusals";
 import { markReminded } from "@/lib/pickup-reminder";
 import { looksLikeOrder } from "@/lib/manual-order";
 import { looksLikeAddressUpdate } from "@/lib/order-address";
+import { looksLikeRedirect } from "@/lib/np-redirect";
 import { handleExtend, handlePauseApply, handlePausePreview, handleResume, looksLikePause } from "@/lib/pause";
 import { relayOwnerReply } from "@/lib/shop-bot";
 import { handleSupplierAdd, handleSupplierDelete, handleSupplierDeleteAsk, handleSupplierHistory, handleSupplierPreview, handleSuppliers, handleSuppliersCsv, looksLikeSupplierEntry, SUPPLIERS_BUTTON } from "@/lib/suppliers";
 import { looksLikeProduct, photoUpdateSku, rememberPhoto } from "@/lib/new-product";
-import { CHECK_BUTTON, handleAddressApply, handleAddressPreview, handleCheck, handleMove, handleMoveNew, handleManualCreate, handleManualPreview, handleProductCreate, handleProductPreview, handlePhotoPreview, handlePhotoReplace, handlePickups, handleReturns, handleReturnTaken, RETURNS_BUTTON, handleReasonButton, handleReasonText, handleRefresh, handleTtnReason, looksLikeTtnReason, handleRefusals, handleSent, handleForecastCheck, handleSizeModels, handleSizeReport, handleTtnList, STATUS_BUTTONS, KEYBOARD, PICKUP_BUTTON, PICKUP3_BUTTON, PICKUP5_BUTTON, REASON_PROMPT, REFRESH_BUTTON, REFUSALS_BUTTON, SIZES_BUTTON, TTN_BUTTON } from "@/lib/telegram-bot";
+import { CHECK_BUTTON, handleAddressApply, handleAddressPreview, handleRedirectApply, handleRedirectPreview, handleCheck, handleMove, handleMoveNew, handleManualCreate, handleManualPreview, handleProductCreate, handleProductPreview, handlePhotoPreview, handlePhotoReplace, handlePickups, handleReturns, handleReturnTaken, RETURNS_BUTTON, handleReasonButton, handleReasonText, handleRefresh, handleTtnReason, looksLikeTtnReason, handleRefusals, handleSent, handleForecastCheck, handleSizeModels, handleSizeReport, handleTtnList, STATUS_BUTTONS, KEYBOARD, PICKUP_BUTTON, PICKUP3_BUTTON, PICKUP5_BUTTON, REASON_PROMPT, REFRESH_BUTTON, REFUSALS_BUTTON, SIZES_BUTTON, TTN_BUTTON } from "@/lib/telegram-bot";
 
 export type OwnerUpdate = {
   update_id?: number;
@@ -106,6 +107,11 @@ export async function handleOwnerUpdate(update: OwnerUpdate, origin: string) {
         if (original) await handleAddressApply(original);
         else await telegram("sendMessage", { text: "⚠️ Не бачу вихідного повідомлення. Напишіть номер замовлення і доставку ще раз." });
       }
+      if (cb.data === "redir") {
+        const original = cb.message?.reply_to_message?.text;
+        if (original) await handleRedirectApply(original);
+        else await telegram("sendMessage", { text: "⚠️ Не бачу вихідного повідомлення. Напишіть ще раз «Переадресуй <ТТН> <місто> <відділення>»." });
+      }
       if (cb.data === "mkorder") {
         const original = cb.message?.reply_to_message?.text;
         if (original) await handleManualCreate(original);
@@ -166,6 +172,7 @@ export async function handleOwnerUpdate(update: OwnerUpdate, origin: string) {
       else if (Object.hasOwn(STATUS_BUTTONS, text)) await handleTtnList(origin, STATUS_BUTTONS[text]);
       else if (text === REFUSALS_BUTTON || text.startsWith("/vidmovy")) await handleRefusals(origin);
       else if (text === SUPPLIERS_BUTTON || text.startsWith("/postachalnyky")) await handleSuppliers();
+      else if (looksLikeRedirect(text)) await handleRedirectPreview(text, update.message!.message_id);
       else if (looksLikeTtnReason(text)) await handleTtnReason(text);
       else if (looksLikeSupplierEntry(text)) await handleSupplierPreview(text, update.message!.message_id);
       else if (looksLikeProduct(text)) await handleProductPreview(text, update.message!.message_id, null);
