@@ -3,7 +3,7 @@ import Link from "next/link";
 import { HeroSlider } from "@/components/hero-slider";
 import { getCatalog, getFeatured } from "@/lib/catalog";
 import { ProductCard } from "@/components/product-card";
-import { cardsOf } from "@/lib/variants";
+import { cardsOf, colorImage } from "@/lib/variants";
 import { Benefits } from "@/components/benefits";
 import { reviews } from "@/data/reviews";
 
@@ -19,7 +19,14 @@ export default async function Home() {
   const heroSlides = featured
     .filter((p) => p.images[0])
     .slice(0, 5)
-    .map((p) => ({ slug: p.slug, name: p.name, image: p.images[0], price: p.price }));
+    .map((p) => {
+      // Спільна картка моделі: показуємо колір, позначений «Хіт сезону».
+      const hitColor = p.hitColors?.[0];
+      const slug = hitColor ? `${p.slug}?color=${encodeURIComponent(hitColor)}` : p.slug;
+      return { slug, name: p.name, image: (hitColor && colorImage(p, hitColor)) || p.images[0], price: p.price };
+    });
+  // У «Хітах» від спільної картки моделі лише кольори, позначені «Хіт сезону».
+  const hitCards = cardsOf(featured).filter(({ product: p, color }) => !p.hitColors?.length || !color || p.hitColors.includes(color));
   const subcategories = categories.filter((c) => c.parentId != null).slice(0, 6);
 
   return (
@@ -55,7 +62,7 @@ export default async function Home() {
           </Link>
         </div>
         <div className="grid">
-          {cardsOf(featured).map(({ product: p, color }, i) => (
+          {hitCards.map(({ product: p, color }, i) => (
             <ProductCard key={`${p.id}-${color ?? ""}`} product={p} fixedColor={color} priority={i < 2} />
           ))}
         </div>

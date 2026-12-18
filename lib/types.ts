@@ -29,6 +29,8 @@ export type Product = {
   variants: Variant[];
   /** Перемикач «Хіт сезону» в KeyCRM: товар показується в «Хітах сезону» на головній. */
   hit?: boolean;
+  /** Спільна картка моделі (data/model-groups.ts): які кольори позначені «Хіт сезону». */
+  hitColors?: string[];
 };
 
 export type CartItem = {

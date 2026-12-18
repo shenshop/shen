@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { getCatalog, getProduct } from "@/lib/catalog";
+import { notFound, permanentRedirect } from "next/navigation";
+import { getCatalog, getProduct, productAlias } from "@/lib/catalog";
 import { ProductBuy } from "@/components/product-buy";
 import { Gallery } from "@/components/gallery";
 import { Benefits } from "@/components/benefits";
@@ -36,8 +36,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function ProductPage({ params }: Props) {
-  const product = await getProduct((await params).slug);
-  if (!product) notFound();
+  const { slug } = await params;
+  const product = await getProduct(slug);
+  if (!product) {
+    // Товар став кольором спільної картки моделі: ведемо на неї з цим кольором.
+    const alias = await productAlias(slug);
+    if (alias) permanentRedirect(`/product/${alias.product.slug}?color=${encodeURIComponent(alias.color)}`);
+    notFound();
+  }
   const { products } = await getCatalog();
   const related = products.filter((p) => p.id !== product.id && p.categoryId === product.categoryId).slice(0, 4);
   const more = related.length ? related : products.filter((p) => p.id !== product.id).slice(0, 4);

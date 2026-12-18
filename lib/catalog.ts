@@ -4,16 +4,29 @@ import type { Category, Product } from "./types";
 import { fetchCatalog, keycrmEnabled } from "./keycrm";
 import { demoCategories, demoProducts } from "@/data/demo";
 import { idFromSlug } from "./slug";
+import { mergeModelGroups } from "./model-groups";
 
-export const getCatalog = cache(async (): Promise<{ products: Product[]; categories: Category[] }> => {
-  if (!keycrmEnabled()) return { products: demoProducts, categories: demoCategories };
-  return fetchCatalog();
+type Catalog = { products: Product[]; categories: Category[]; aliases: Map<number, { id: number; color: string }> };
+
+export const getCatalog = cache(async (): Promise<Catalog> => {
+  if (!keycrmEnabled()) return { products: demoProducts, categories: demoCategories, aliases: new Map() };
+  const { products, categories } = await fetchCatalog();
+  // Окремі товари однієї моделі (data/model-groups.ts) стають однією карткою з вибором кольору.
+  return { ...mergeModelGroups(products), categories };
 });
 
 export async function getProduct(slug: string): Promise<Product | null> {
   const id = idFromSlug(slug);
   const { products } = await getCatalog();
   return products.find((p) => p.id === id) ?? null;
+}
+
+/** Старий товар, що тепер є кольором спільної картки: куди вести його адресу. */
+export async function productAlias(slug: string): Promise<{ product: Product; color: string } | null> {
+  const { products, aliases } = await getCatalog();
+  const alias = aliases.get(idFromSlug(slug) ?? -1);
+  const product = alias && products.find((p) => p.id === alias.id);
+  return product ? { product, color: alias.color } : null;
 }
 
 /** Моделі, які йдуть у рекламу: FEATURED_PRODUCT_IDS=101,103,201 або перші 5 товарів. */
