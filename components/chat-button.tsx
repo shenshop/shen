@@ -1,4 +1,4 @@
-/** Плаваючі кнопки месенджерів: завжди видно Viber, Telegram і WhatsApp у фірмових кольорах. */
+/** Кнопки месенджерів у фірмових кольорах: на компʼютері плаваючі справа, на телефоні смужка внизу екрана. */
 
 const ICONS: Record<string, { color: string; path: string }> = {
   Viber: {
@@ -35,6 +35,7 @@ export function ChatButton({ links }: { links: { label: string; href: string }[]
           <svg viewBox="0 0 24 24" width="26" height="26" fill="#fff" aria-hidden="true">
             <path d={ICONS[l.label].path} />
           </svg>
+          <span className="chat-label">{l.label}</span>
         </a>
       ))}
     </div>
