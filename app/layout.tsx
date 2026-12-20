@@ -1,6 +1,6 @@
 import { SITE_URL } from "@/lib/seo";
 import type { Metadata, Viewport } from "next";
-import { Manrope } from "next/font/google";
+import { Cormorant_Garamond, Manrope } from "next/font/google";
 import "./globals.css";
 import { CartProvider } from "@/components/cart";
 import { Header } from "@/components/header";
@@ -12,6 +12,8 @@ import { ChatButton } from "@/components/chat-button";
 import { settings } from "@/data/settings";
 
 const font = Manrope({ subsets: ["latin", "cyrillic"], display: "swap", variable: "--font" });
+// Заголовки й логотип: елегантний шрифт із засічками (стиль «Шкіряна майстерня»).
+const display = Cormorant_Garamond({ subsets: ["latin", "cyrillic"], weight: ["600", "700"], display: "swap", variable: "--font-display" });
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -20,12 +22,12 @@ export const metadata: Metadata = {
   openGraph: { type: "website", locale: "uk_UA", siteName: settings.shopName },
 };
 
-export const viewport: Viewport = { themeColor: "#faf8f5", width: "device-width", initialScale: 1, maximumScale: 1 };
+export const viewport: Viewport = { themeColor: "#f4ede3", width: "device-width", initialScale: 1, maximumScale: 1 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const { categories } = await getCatalog();
   return (
-    <html lang="uk" className={font.variable}>
+    <html lang="uk" className={`${font.variable} ${display.variable}`}>
       <body>
         <PixelScript />
         <CartProvider>
