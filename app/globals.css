@@ -154,7 +154,7 @@ body.scroll-lock { position: fixed; left: 0; right: 0; overflow: hidden; }
 .benefits-compact { grid-template-columns: repeat(2, 1fr) !important; margin: 24px 0; }
 .benefits-compact li { padding: 12px; }
 
-.grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px 12px; }
+.grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px 12px; align-items: start; }
 @media (min-width: 700px) { .grid { grid-template-columns: repeat(3, 1fr); gap: 28px 20px; } }
 @media (min-width: 1100px) { .grid { grid-template-columns: repeat(4, 1fr); } }
 .card { display: flex; flex-direction: column; gap: 10px; }
@@ -174,8 +174,8 @@ body.scroll-lock { position: fixed; left: 0; right: 0; overflow: hidden; }
 .card-dots span { width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, .6); box-shadow: 0 0 2px rgba(0, 0, 0, .25); transition: background .2s ease, transform .2s ease; }
 .card-dots span.on { background: #fff; transform: scale(1.25); }
 .card-buy { display: flex; flex-direction: column; gap: 8px; flex: 1; }
-/* Розміри одразу під ціною, а «Купити» внизу картки, щоб кнопки в ряду були на одній лінії. */
-.card-buy .card-btn { margin-top: auto; }
+/* «Купити» одразу під розмірами, без порожнього місця (Dron, 20.12.2026). */
+.card-buy .card-btn { margin-top: 2px; }
 .card-sizes { display: flex; flex-wrap: wrap; gap: 6px; border-radius: 10px; }
 .card-size { min-width: 38px; height: 34px; padding: 0 6px; border-radius: 9px; border: 1.5px solid var(--line); background: var(--surface); font-weight: 600; font-size: 14px; }
 .card-size:hover:not(:disabled) { border-color: var(--text); }
