@@ -6,6 +6,7 @@ import { ProductCard } from "@/components/product-card";
 import { cardsOf, colorImage } from "@/lib/variants";
 import { Benefits } from "@/components/benefits";
 import { reviews } from "@/data/reviews";
+import { GenderTiles } from "@/components/gender-tiles";
 
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
@@ -14,7 +15,7 @@ export const revalidate = 3600;
 
 
 export default async function Home() {
-  const [featured, { categories }] = await Promise.all([getFeatured(), getCatalog()]);
+  const [featured, { categories, products }] = await Promise.all([getFeatured(), getCatalog()]);
   // Перші 5 хітів гортаються в шапці.
   const heroSlides = featured
     .filter((p) => p.images[0])
@@ -27,7 +28,11 @@ export default async function Home() {
     });
   // У «Хітах» від спільної картки моделі лише кольори, позначені «Хіт сезону».
   const hitCards = cardsOf(featured).filter(({ product: p, color }) => !p.hitColors?.length || !color || p.hitColors.includes(color));
-  const subcategories = categories.filter((c) => c.parentId != null).slice(0, 6);
+  // Підкатегорії згруповані під своїм розділом, щоб «Кросівки» жіночі й чоловічі не плутались.
+  const groups = categories
+    .filter((c) => c.parentId == null)
+    .map((root) => ({ root, subs: categories.filter((c) => c.parentId === root.id) }))
+    .filter((g) => g.subs.length > 0);
 
   return (
     <>
@@ -50,7 +55,8 @@ export default async function Home() {
         </div>
       </section>
 
-      <section className="container section">
+      <section className="container section section-tight">
+        <GenderTiles products={products} categories={categories} />
         <Benefits />
       </section>
 
@@ -68,16 +74,23 @@ export default async function Home() {
         </div>
       </section>
 
-      {subcategories.length > 0 && (
+      {groups.length > 0 && (
         <section className="container section">
           <h2>Категорії</h2>
-          <div className="chips">
-            {subcategories.map((c) => (
-              <Link key={c.id} href={`/catalog/${c.slug}`} className="chip">
-                {c.name}
+          {groups.map(({ root, subs }) => (
+            <div key={root.id} className="cat-group">
+              <Link href={`/catalog/${root.slug}`} className="cat-group-title">
+                {root.name}
               </Link>
-            ))}
-          </div>
+              <div className="chips">
+                {subs.map((c) => (
+                  <Link key={c.id} href={`/catalog/${c.slug}`} className="chip">
+                    {c.name}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          ))}
         </section>
       )}
 

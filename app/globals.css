@@ -353,3 +353,31 @@ legend { font-weight: 700; font-size: 20px; margin-bottom: 12px; padding: 0; }
 .insole-guide { margin: 16px 0 0; }
 .insole-guide img, .insole-guide-img { display: block; width: 100%; height: auto; border-radius: 12px; }
 .insole-guide-img { margin: 12px 0 8px; }
+
+/* Головна: плитки «Жіноче / Чоловіче» одразу під першим екраном. */
+.section-tight { padding-top: 20px; padding-bottom: 8px; display: grid; gap: 16px; }
+.gender-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.gender-tile { position: relative; display: block; border-radius: 18px; overflow: hidden; background: var(--surface-2); color: #fff; }
+.gender-photo { position: relative; display: block; aspect-ratio: 1 / 1; }
+.gender-photo img { object-fit: cover; transition: transform .3s; }
+.gender-tile:hover .gender-photo img { transform: scale(1.04); }
+.gender-label { position: absolute; left: 0; right: 0; bottom: 0; padding: 40px 14px 12px; background: linear-gradient(transparent, rgba(0, 0, 0, .62)); display: flex; flex-direction: column; gap: 2px; }
+.gender-label strong { font-size: 18px; line-height: 1.2; }
+.gender-label span { font-size: 13px; opacity: .9; }
+@media (min-width: 900px) { .gender-photo { aspect-ratio: 21 / 9; } .gender-label { padding: 60px 24px 20px; } .gender-label strong { font-size: 26px; } .gender-label span { font-size: 15px; } }
+@media (max-width: 899px) {
+  .section-tight .benefits { gap: 8px; }
+  .section-tight .benefits li { padding: 10px; gap: 8px; align-items: center; }
+  .section-tight .benefits li svg { width: 20px; height: 20px; }
+  .section-tight .benefits strong { font-size: 13px; }
+  .section-tight .benefits span { display: none; }
+}
+/* Категорії на головній: окремо жіночі й чоловічі. */
+.cat-group { margin-top: 14px; }
+.cat-group-title { display: inline-block; font-weight: 700; font-size: 16px; margin-bottom: 8px; }
+.cat-group .chips { margin-bottom: 4px; }
+
+/* Мобільне меню: гортається все разом з контактами, щоб усі розділи вміщались. */
+.sheet-left { overflow-y: auto; }
+.sheet-left .mobile-nav { overflow: visible; flex-shrink: 0; }
+.sheet-left .contacts { margin-top: 24px; }
