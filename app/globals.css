@@ -134,7 +134,7 @@ body.scroll-lock { position: fixed; left: 0; right: 0; overflow: hidden; }
 @media (max-width: 899px) { .hero-slider { order: -1; } }
 .hero-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
 .hero-track::-webkit-scrollbar { display: none; }
-.hero-slide { flex: 0 0 100%; scroll-snap-align: start; display: flex; flex-direction: column; gap: 10px; color: var(--text); }
+.hero-slide { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; display: flex; flex-direction: column; gap: 10px; color: var(--text); }
 .hero-photo { position: relative; display: block; aspect-ratio: 4 / 5; border-radius: 24px; overflow: hidden; background: var(--surface-2); }
 @media (max-width: 899px) { .hero-photo { aspect-ratio: 4 / 3; } }
 .hero-photo img { object-fit: cover; }

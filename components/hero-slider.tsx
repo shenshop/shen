@@ -32,6 +32,28 @@ export function HeroSlider({ slides }: { slides: Slide[] }) {
 
   const pause = () => (pausedUntil.current = Date.now() + 60_000);
 
+  // Якщо гортання зупинилось посередині (буває на iPhone), дотягуємо фото до найближчого, щоб воно стояло по центру.
+  const settle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const onScroll = (el: HTMLDivElement) => {
+    setActive(Math.round(el.scrollLeft / el.clientWidth));
+    clearTimeout(settle.current);
+    settle.current = setTimeout(() => {
+      const i = Math.round(el.scrollLeft / el.clientWidth);
+      if (Math.abs(el.scrollLeft - i * el.clientWidth) > 1) go(i);
+    }, 250);
+  };
+  useEffect(() => {
+    const fix = () => {
+      const el = track.current;
+      if (el) el.scrollTo({ left: Math.round(el.scrollLeft / el.clientWidth) * el.clientWidth });
+    };
+    window.addEventListener("resize", fix);
+    return () => {
+      window.removeEventListener("resize", fix);
+      clearTimeout(settle.current);
+    };
+  }, []);
+
   return (
     <div className="hero-slider">
       <div
@@ -39,7 +61,7 @@ export function HeroSlider({ slides }: { slides: Slide[] }) {
         ref={track}
         onTouchStart={pause}
         onMouseDown={pause}
-        onScroll={(e) => setActive(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
+        onScroll={(e) => onScroll(e.currentTarget)}
       >
         {slides.map((s, i) => (
           <Link key={s.slug} href={`/product/${s.slug}`} className="hero-slide" aria-label={s.name}>
