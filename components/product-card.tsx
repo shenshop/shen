@@ -88,7 +88,8 @@ export function ProductCard({ product, priority = false, fixedColor }: { product
         </div>
         <div className="card-body">
           <p className="card-name">{product.name}</p>
-          {fixedColor && <p className="card-color">Колір: {fixedColor.toLowerCase()}</p>}
+          {/* Рядок кольору є в кожній картці (порожній, якщо кольору нема), щоб картки були однакові й «Купити» стояли в лінію. */}
+          <p className="card-color">{fixedColor ? `Колір: ${fixedColor.toLowerCase()}` : "\u00a0"}</p>
           <p className="card-price">
             <strong>{formatPrice(product.price)}</strong>
             {product.oldPrice && <s>{formatPrice(product.oldPrice)}</s>}
