@@ -97,6 +97,18 @@ export async function handleCheck() {
       ...plan.badWarehouse.map((o) => `${line(o)} · ${esc(o.problem ?? "")}`),
     );
   }
+  if (plan.flagged.length) {
+    lines.push(
+      "",
+      `🔴 <b>Є поправка в коментарі, сам не переводжу (${plan.flagged.length}):</b>`,
+      ...plan.flagged.map(
+        (o) =>
+          `${line(o)} · ${o.inStock ? "пара є, тримаю під нього" : "пари ще нема"}${
+            o.together?.length ? ` · <b>разом з №${o.together.join(", №")}</b>` : ""
+          }\n   «${esc(o.note ?? "")}»`,
+      ),
+    );
+  }
   if (plan.waiting.length) {
     const groups = needSummary(plan.waiting);
     const pairs = groups.reduce((sum, g) => sum + g.total, 0);

@@ -26,6 +26,8 @@ type KOrder = {
   status_id?: number;
   id: number;
   created_at?: string;
+  manager_comment?: string | null;
+  buyer_comment?: string | null;
   buyer?: { full_name?: string } | null;
   shipping?: { delivery_service_id?: number | null } | null;
   products?: KOrderProduct[];
@@ -44,7 +46,20 @@ const fresh = { cache: "no-store" as const };
 const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
 
 export type Line = { sku: string; qty: number };
-export type PlannedOrder = { id: number; buyer: string; lines: Line[]; service: string; awaitingDelivery: boolean; problem?: string; np?: boolean };
+export type PlannedOrder = {
+  id: number;
+  buyer: string;
+  lines: Line[];
+  service: string;
+  awaitingDelivery: boolean;
+  problem?: string;
+  np?: boolean;
+  /** Пара під замовлення є на складі (для списку «з коментарем»). */
+  inStock?: boolean;
+  /** Номери замовлень, з якими це треба відправити разом. */
+  together?: number[];
+  note?: string;
+};
 export type Plan = {
   fromIds: number[];
   toId: number;
@@ -57,7 +72,25 @@ export type Plan = {
   newReady: PlannedOrder[];
   newWaiting: number;
   hasNewStatus: boolean;
+  // У коментарі є поправка («відправити разом з …», «після 20.12», «подзвонити перед відправкою» тощо):
+  // сам не переводжу, пара (якщо є) тримається під це замовлення, Дрон вирішує.
+  flagged: PlannedOrder[];
 };
+
+// «Відправити разом з 4049», «разом з №4049 і 4050».
+const TOGETHER = /разом\s+з\s*((?:№?\s*\d{3,6}[\s,і+та]*)+)/i;
+// Поправки в коментарі, через які не можна переводити наосліп.
+const ATTENTION = /разом|після\s+\d|не\s+відправл|почека|чекає\s+(?:підтвердж|зарплат)|подзвон|передзвон|перед\s+відправ|відклад|🔴|⚠/i;
+
+export function commentFlag(o: { manager_comment?: string | null; buyer_comment?: string | null }) {
+  const text = [o.manager_comment, o.buyer_comment].filter(Boolean).join("\n");
+  const m = text.match(TOGETHER);
+  const together = m ? [...m[1].matchAll(/\d{3,6}/g)].map((x) => Number(x[0])) : [];
+  if (!together.length && !ATTENTION.test(text)) return null;
+  // Рядок з поправкою, а не весь коментар (там бувають адреси, «Оплата: …»).
+  const line = text.split(/\n+/).find((l) => TOGETHER.test(l) || ATTENTION.test(l)) ?? text;
+  return { together, note: line.replace(/🔴/g, "").trim().slice(0, 160) };
+}
 
 // Усі служби доставки Нової Пошти в KeyCRM («НП» від сайту, «Нова Пошта» з інтеграції тощо).
 async function deliveryServices() {
@@ -119,6 +152,7 @@ export async function buildPlan(): Promise<Plan> {
   const waiting: PlannedOrder[] = [];
   const badWarehouse: PlannedOrder[] = [];
   const newReady: PlannedOrder[] = [];
+  const flagged: PlannedOrder[] = [];
   let newWaiting = 0;
   for (const o of orders) {
     const serviceId = o.shipping?.delivery_service_id ?? -1;
@@ -134,6 +168,14 @@ export async function buildPlan(): Promise<Plan> {
       else need.set(p.offer.id, (need.get(p.offer.id) ?? 0) + (p.quantity || 1));
     }
     const enough = known && [...need].every(([id, q]) => (free.get(id) ?? 0) >= q);
+    const flag = commentFlag(o);
+    if (flag) {
+      // Пару, якщо вона є, тримаємо під це замовлення, щоб не пішла іншому.
+      if (enough) for (const [id, q] of need) free.set(id, (free.get(id) ?? 0) - q);
+      if (enough || flag.together.length || !isNew(o)) flagged.push({ ...entry, inStock: enough, together: flag.together, note: flag.note });
+      else newWaiting++;
+      continue;
+    }
     if (!enough) {
       if (isNew(o)) newWaiting++;
       else waiting.push(entry);
@@ -149,7 +191,7 @@ export async function buildPlan(): Promise<Plan> {
     if (isNew(o)) newReady.push({ ...entry, np: npIds.has(serviceId) });
     else (npIds.has(serviceId) ? ready : readyOther).push(entry);
   }
-  return { fromIds, toId, ready, readyOther, waiting, badWarehouse, newReady, newWaiting, hasNewStatus: newId !== undefined };
+  return { fromIds, toId, ready, readyOther, waiting, badWarehouse, newReady, newWaiting, hasNewStatus: newId !== undefined, flagged };
 }
 
 export async function moveOrders(plan: Plan) {
