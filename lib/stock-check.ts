@@ -59,6 +59,8 @@ export type PlannedOrder = {
   /** Номери замовлень, з якими це треба відправити разом. */
   together?: number[];
   note?: string;
+  /** Коментар менеджера без службових фраз («Оплата: накладений платіж», «Створено через …»). */
+  comment?: string;
 };
 export type Plan = {
   fromIds: number[];
@@ -80,7 +82,15 @@ export type Plan = {
 // «Відправити разом з 4049», «разом з №4049 і 4050».
 const TOGETHER = /разом\s+з\s*((?:№?\s*\d{3,6}[\s,і+та]*)+)/i;
 // Поправки в коментарі, через які не можна переводити наосліп.
-const ATTENTION = /разом|після\s+\d|не\s+відправл|почека|чекає\s+(?:підтвердж|зарплат)|подзвон|передзвон|перед\s+відправ|відклад|🔴|⚠/i;
+const ATTENTION = /разом|після\s+\d|не\s+відправл|почека|чека\S*\s+підтвердж|зарплат|заробітн|не\s+бере|подзвон|передзвон|перед\s+відправ|відклад|🔴|⚠/i;
+
+// Службові фрази, які додають сайт і боти: Дронові вони нічого не кажуть.
+const BOILERPLATE = /(?:Оплата:\s*накладений платіж|Створено[^.\n]*?(?:бота|API|Claude)[^.\n]*)\.?/gi;
+
+export function managerComment(text?: string | null) {
+  const clean = (text ?? "").replace(/🔴/g, "").replace(BOILERPLATE, " ").replace(/\s+/g, " ").trim();
+  return clean.length > 200 ? `${clean.slice(0, 200)}…` : clean;
+}
 
 export function commentFlag(o: { manager_comment?: string | null; buyer_comment?: string | null }) {
   const text = [o.manager_comment, o.buyer_comment].filter(Boolean).join("\n");
@@ -159,7 +169,14 @@ export async function buildPlan(): Promise<Plan> {
     const products = o.products ?? [];
     const lines = products.map((p) => ({ sku: p.offer?.sku || p.name || "?", qty: p.quantity || 1 }));
     const service = names.get(serviceId) ?? "без служби доставки";
-    const entry = { id: o.id, buyer: o.buyer?.full_name?.trim() || "", lines, service, awaitingDelivery: o.status_id === alsoId };
+    const entry = {
+      id: o.id,
+      buyer: o.buyer?.full_name?.trim() || "",
+      lines,
+      service,
+      awaitingDelivery: o.status_id === alsoId,
+      comment: managerComment(o.manager_comment),
+    };
     // Потрібна кількість по кожному варіанту (у замовленні може бути кілька однакових позицій).
     const need = new Map<number, number>();
     let known = products.length > 0;
@@ -172,9 +189,11 @@ export async function buildPlan(): Promise<Plan> {
     if (flag) {
       // Пару, якщо вона є, тримаємо під це замовлення, щоб не пішла іншому.
       if (enough) for (const [id, q] of need) free.set(id, (free.get(id) ?? 0) - q);
-      if (enough || flag.together.length || !isNew(o)) flagged.push({ ...entry, inStock: enough, together: flag.together, note: flag.note });
-      else newWaiting++;
-      continue;
+      // Без пари показуємо лише «разом з …» (видно, що другу чекаємо); решта — як звичайні, у «Треба замовити».
+      if (enough || flag.together.length) {
+        flagged.push({ ...entry, inStock: enough, together: flag.together, note: flag.note });
+        continue;
+      }
     }
     if (!enough) {
       if (isNew(o)) newWaiting++;

@@ -49,8 +49,11 @@ export async function webhookSecret() {
   return [...hash.slice(0, 16)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-const line = (o: PlannedOrder) =>
-  `№${o.id}${o.awaitingDelivery ? " (чекаєм поставку)" : ""} · ${o.lines.map((l) => esc(l.sku) + (l.qty > 1 ? ` ×${l.qty}` : "")).join(", ")}${o.buyer ? ` · ${esc(o.buyer)}` : ""}`;
+// extra іде в той самий рядок (служба доставки, «пара є» тощо), коментар менеджера — окремим рядком нижче.
+const line = (o: PlannedOrder, extra = "") =>
+  `№${o.id}${o.awaitingDelivery ? " (чекаєм поставку)" : ""} · ${o.lines.map((l) => esc(l.sku) + (l.qty > 1 ? ` ×${l.qty}` : "")).join(", ")}${o.buyer ? ` · ${esc(o.buyer)}` : ""}${extra}${
+    o.comment ? `\n   💬 <i>${esc(o.comment)}</i>` : ""
+  }`;
 
 // Артикул «221 кор-42» = модель «221 кор» + розмір «42». Групуємо, скільки пар кожного розміру треба.
 function needSummary(orders: PlannedOrder[]) {
@@ -81,20 +84,20 @@ export async function handleCheck() {
   const plan = await buildPlan();
   const lines = [`<b>Склад «Основний», замовлення «Виготовляється»${plan.hasNewStatus ? ", «Чекаєм поставку» і «Новий»" : " і «Чекаєм поставку»"}</b>`, ""];
   if (plan.ready.length) {
-    lines.push(`✅ <b>Товар є, Нова Пошта, можна в «Готово до відгрузки» (${plan.ready.length}):</b>`, ...plan.ready.map(line));
+    lines.push(`✅ <b>Товар є, Нова Пошта, можна в «Готово до відгрузки» (${plan.ready.length}):</b>`, ...plan.ready.map((o) => line(o)));
   } else lines.push("✅ Поки немає замовлень з Новою Поштою, для яких є товар на складі.");
   if (plan.readyOther.length) {
     lines.push(
       "",
       `📦 <b>Товар є, але інша доставка, переведіть вручну (${plan.readyOther.length}):</b>`,
-      ...plan.readyOther.map((o) => `${line(o)} · ${esc(o.service)}`),
+      ...plan.readyOther.map((o) => line(o, ` · ${esc(o.service)}`)),
     );
   }
   if (plan.badWarehouse.length) {
     lines.push(
       "",
       `⚠️ <b>Товар є, але не переводжу: перевірте склад у замовленні (${plan.badWarehouse.length}):</b>`,
-      ...plan.badWarehouse.map((o) => `${line(o)} · ${esc(o.problem ?? "")}`),
+      ...plan.badWarehouse.map((o) => line(o, ` · ${esc(o.problem ?? "")}`)),
     );
   }
   if (plan.flagged.length) {
@@ -103,9 +106,12 @@ export async function handleCheck() {
       `🔴 <b>Є поправка в коментарі, сам не переводжу (${plan.flagged.length}):</b>`,
       ...plan.flagged.map(
         (o) =>
-          `${line(o)} · ${o.inStock ? "пара є, тримаю під нього" : "пари ще нема"}${
-            o.together?.length ? ` · <b>разом з №${o.together.join(", №")}</b>` : ""
-          }\n   «${esc(o.note ?? "")}»`,
+          line(
+            { ...o, comment: o.comment || o.note },
+            ` · ${o.inStock ? (o.together?.length ? "пара є, тримаю під нього" : "пара є") : "пари ще нема"}${
+              o.together?.length ? ` · <b>разом з №${o.together.join(", №")}</b>` : ""
+            }`,
+          ),
       ),
     );
   }
@@ -139,7 +145,7 @@ export async function handleCheck() {
 export async function handleCheckNew(newReady: PlannedOrder[]) {
   // Кожне нове замовлення з товаром — окремим повідомленням, щоб вирішити по кожному.
   for (const o of newReady.slice(0, 10)) {
-    const head = `🆕 <b>Нове замовлення ${line(o)}</b>\nТовар є на «Основному». ${esc(o.service)}.${o.problem ? `\n⚠️ ${esc(o.problem)}` : ""}\nЩо робимо?`;
+    const head = `🆕 <b>Нове замовлення</b> ${line(o)}\nТовар є на «Основному». ${esc(o.service)}.${o.problem ? `\n⚠️ ${esc(o.problem)}` : ""}\nЩо робимо?`;
     await send(head, {
       reply_markup: {
         inline_keyboard: [
@@ -164,7 +170,7 @@ export async function handleMove() {
   const plan = await buildPlan();
   if (!plan.ready.length) return send("Зараз немає замовлень з Новою Поштою, для яких є товар. Нічого не змінено.");
   const { moved, error } = await moveOrders(plan);
-  const lines = [`✅ <b>Переведено в «Готово до відгрузки»: ${moved.length}</b>`, ...moved.map(line)];
+  const lines = [`✅ <b>Переведено в «Готово до відгрузки»: ${moved.length}</b>`, ...moved.map((o) => line(o))];
   const left = plan.ready.length - moved.length;
   if (error) lines.push("", `⚠️ KeyCRM не прийняв зміну: ${esc(error.slice(0, 300))}`);
   if (left > 0) lines.push("", `Ще ${left} можна перевести. Натисніть «${CHECK_BUTTON}» через хвилину (ліміт KeyCRM).`);
