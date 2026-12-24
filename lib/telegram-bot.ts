@@ -1,7 +1,7 @@
 import "server-only";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { esc, telegram } from "./telegram";
+import { esc, phoneLink, telegram } from "./telegram";
 import { buildPlan, MAX_MOVES, moveNewOrder, moveOrders, type PlannedOrder } from "./stock-check";
 import { customerText, markSent, messengerButtons, ordersToNotify, stats, STATUS_LISTS, type StatusListId } from "./ttn-notify";
 import { awaitingReason, findRefusalByTtn, REASONS, refusals, refusalText, saveRefusalReason } from "./refusals";
@@ -200,7 +200,7 @@ export async function handleTtnList(origin: string, statusId?: StatusListId) {
       (list.length > MAX ? `\nПоказую перші ${MAX}; після «✅ Надіслано» натисніть кнопку ще раз, щоб побачити решту.` : ""),
   );
   for (const n of list.slice(0, MAX)) {
-    await send(`<b>№${n.id}</b>${n.buyer ? ` · ${esc(n.buyer)}` : ""} · ${esc(n.phone)}${n.items ? `\n👟 ${esc(n.items)}` : ""}\n\n<code>${esc(customerText(n))}</code>`, {
+    await send(`<b>№${n.id}</b>${n.buyer ? ` · ${esc(n.buyer)}` : ""}\n📞 ${phoneLink(n.phone)}${n.items ? `\n👟 ${esc(n.items)}` : ""}\n\n<code>${esc(customerText(n))}</code>`, {
       link_preview_options: { is_disabled: true },
       reply_markup: {
         inline_keyboard: [
@@ -265,7 +265,7 @@ export async function autoRefusals(origin: string) {
 
 async function sendRefusal(r: Awaited<ReturnType<typeof refusals>>["list"][number], origin: string) {
     await send(
-      `<b>№${r.id}</b>${r.buyer ? ` · ${esc(r.buyer)}` : ""}${r.ttn ? `\nТТН: <code>${esc(r.ttn)}</code> · <a href="${/^\d{14}$/.test(r.ttn) ? `https://novaposhta.ua/tracking/?cargo_number=${r.ttn}` : `https://track.ukrposhta.ua/tracking_UA.html?barcode=${encodeURIComponent(r.ttn)}`}">відстежити</a>` : ""}\n📞 <code>${esc(r.phone)}</code>${r.items ? `\n👟 ${esc(r.items)}` : ""}\n\n<code>${esc(refusalText)}</code>`,
+      `<b>№${r.id}</b>${r.buyer ? ` · ${esc(r.buyer)}` : ""}${r.ttn ? `\nТТН: <code>${esc(r.ttn)}</code> · <a href="${/^\d{14}$/.test(r.ttn) ? `https://novaposhta.ua/tracking/?cargo_number=${r.ttn}` : `https://track.ukrposhta.ua/tracking_UA.html?barcode=${encodeURIComponent(r.ttn)}`}">відстежити</a>` : ""}\n📞 ${phoneLink(r.phone)}${r.items ? `\n👟 ${esc(r.items)}` : ""}\n\n<code>${esc(refusalText)}</code>`,
       {
         link_preview_options: { is_disabled: true },
         reply_markup: {
@@ -298,7 +298,7 @@ export async function handlePickups(origin: string, quiet = false, which?: "firs
   await send(`${title}: ${list.length}</b>\nТоркніться тексту, щоб скопіювати, відкрийте Viber, Telegram або WhatsApp і вставте.`);
   for (const p of list) {
     await send(
-      `${p.final ? "⏰ <b>Друге нагадування</b>\n" : ""}<b>№${p.id}</b>${p.buyer ? ` · ${esc(p.buyer)}` : ""} · ${p.days}-й день у відділенні${p.ukr ? " Укрпошти (з дня зміни статусу в KeyCRM)" : ""}${p.storageFrom ? `, платне зберігання з ${esc(p.storageFrom)}` : ""}\n📞 <code>${esc(p.phone)}</code>${p.items ? `\n👟 ${esc(p.items)}` : ""}\n\n<code>${esc(pickupText(p))}</code>`,
+      `${p.final ? "⏰ <b>Друге нагадування</b>\n" : ""}<b>№${p.id}</b>${p.buyer ? ` · ${esc(p.buyer)}` : ""} · ${p.days}-й день у відділенні${p.ukr ? " Укрпошти (з дня зміни статусу в KeyCRM)" : ""}${p.storageFrom ? `, платне зберігання з ${esc(p.storageFrom)}` : ""}\n📞 ${phoneLink(p.phone)}${p.items ? `\n👟 ${esc(p.items)}` : ""}\n\n<code>${esc(pickupText(p))}</code>`,
       {
         reply_markup: {
           inline_keyboard: [
@@ -436,7 +436,7 @@ export async function handleManualPreview(text: string, messageId: number) {
     [
       "🧾 <b>Перевірте замовлення (джерело «Дзвінок»):</b>",
       `👤 ${esc(order.name)}`,
-      `📞 ${esc(order.phone)}`,
+      `📞 ${phoneLink(order.phone)}`,
       order.delivery.service === "ukrposhta"
         ? `🚚 Укрпошта: ${order.delivery.city ? `${esc(order.delivery.city)}, ` : ""}індекс ${esc(order.delivery.zip)}`
         : `🚚 Нова Пошта: ${esc(order.delivery.city)}, ${esc(order.delivery.warehouse.name)}`,

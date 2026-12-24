@@ -1,6 +1,7 @@
 import "server-only";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { formatPrice } from "./format";
+import { SITE_URL } from "./seo";
 import type { OrderRequest } from "./types";
 
 // Сповіщення про замовлення в Telegram. Працює, якщо в Cloudflare задано
@@ -10,6 +11,15 @@ export function telegramEnabled() {
 }
 
 export const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/** Номер телефону посиланням: натиснув — і телефон пропонує подзвонити.
+ *  Telegram не приймає посилання tel:, тож ведемо через сторінку сайту /tel/<номер>, яка відкриває дзвінок. */
+export function phoneLink(phone: string) {
+  let d = phone.replace(/\D/g, "");
+  if (d.startsWith("0")) d = "38" + d;
+  if (d.length < 10 || d.length > 13) return esc(phone);
+  return `<a href="${SITE_URL}/tel/${d}">+${d}</a>`;
+}
 
 // «Чоловічі зимові кросівки з натуральної шкіри чорні 40-45» → «чоловічі зимові кросівки»:
 // обрізаємо назву після типу взуття, щоб текст клієнту був коротким.
@@ -29,7 +39,7 @@ export function orderMessage(order: OrderRequest, total: number, crmId: number |
     order.quick ? "Швидке замовлення (передзвонити)" : "",
     "",
     `👤 ${esc(order.name)}`,
-    `📞 ${esc(order.phone)}`,
+    `📞 ${phoneLink(order.phone)}`,
     "",
     ...order.items.map((i) => `• ${esc(i.name)}, розмір ${esc(i.size)} × ${i.quantity} = ${formatPrice(i.price * i.quantity)}`),
     order.discount ? `🎁 Знижка за другу пару: −${formatPrice(order.discount)}` : "",
