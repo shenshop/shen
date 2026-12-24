@@ -436,7 +436,7 @@ export async function handleManualPreview(text: string, messageId: number) {
     [
       "🧾 <b>Перевірте замовлення (джерело «Дзвінок»):</b>",
       `👤 ${esc(order.name)}`,
-      `📞 ${phoneLink(order.phone)}`,
+      `📞 <code>${esc(order.phone)}</code>`,
       order.delivery.service === "ukrposhta"
         ? `🚚 Укрпошта: ${order.delivery.city ? `${esc(order.delivery.city)}, ` : ""}індекс ${esc(order.delivery.zip)}`
         : `🚚 Нова Пошта: ${esc(order.delivery.city)}, ${esc(order.delivery.warehouse.name)}`,

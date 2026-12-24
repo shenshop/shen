@@ -39,7 +39,7 @@ export function orderMessage(order: OrderRequest, total: number, crmId: number |
     order.quick ? "Швидке замовлення (передзвонити)" : "",
     "",
     `👤 ${esc(order.name)}`,
-    `📞 ${phoneLink(order.phone)}`,
+    `📞 <code>${esc(order.phone)}</code>`,
     "",
     ...order.items.map((i) => `• ${esc(i.name)}, розмір ${esc(i.size)} × ${i.quantity} = ${formatPrice(i.price * i.quantity)}`),
     order.discount ? `🎁 Знижка за другу пару: −${formatPrice(order.discount)}` : "",
