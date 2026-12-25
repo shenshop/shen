@@ -192,6 +192,8 @@ export async function buildPlan(): Promise<Plan> {
       // Без пари показуємо лише «разом з …» (видно, що другу чекаємо); решта — як звичайні, у «Треба замовити».
       if (enough || flag.together.length) {
         flagged.push({ ...entry, inStock: enough, together: flag.together, note: flag.note });
+        // Пари ще нема — її все одно треба замовити: рахуємо в «Треба замовити» (і лишаємо в списку з поправкою).
+        if (!enough && !isNew(o)) waiting.push(entry);
         continue;
       }
     }
