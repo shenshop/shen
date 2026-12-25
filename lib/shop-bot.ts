@@ -143,7 +143,7 @@ export async function handleShopUpdate(update: Update) {
       await addComment(id, `Розмір підтверджено клієнтом у Telegram (${sizes})`);
       await shopBot("sendMessage", { chat_id: chat, text: "Дякуємо! Розмір підтверджено ✅\nНомер ТТН надішлемо сюди, щойно посилку відправимо.", reply_markup: MENU });
       await note(chat, `✅ Клієнт підтвердив розмір ${sizes} (№${id})`);
-      await telegram("sendMessage", { text: `✅ №<code>${id}</code>${order.buyer?.full_name ? ` · ${esc(order.buyer.full_name)}` : ""}: клієнт підтвердив розмір ${esc(sizes)} у Telegram.`, parse_mode: "HTML" });
+      await telegram("sendMessage", { text: `✅ №${id}${order.buyer?.full_name ? ` · ${esc(order.buyer.full_name)}` : ""}: клієнт підтвердив розмір ${esc(sizes)} у Telegram.`, parse_mode: "HTML" });
     } else {
       await kv().put(awaitKey(chat), String(id), { expirationTtl: 60 * 60 * 24 * 3 });
       await shopBot("sendMessage", { chat_id: chat, text: "Напишіть, будь ласка, який розмір потрібен, або довжину стопи в сантиметрах — підберемо 🙌" });

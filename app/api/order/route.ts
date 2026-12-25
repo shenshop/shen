@@ -68,7 +68,7 @@ export async function POST(req: Request) {
 
   try {
     const created = await createOrder(order, total);
-    await sendTelegram(orderMessage(order, total, created.id), orderPhotos(order), { inline_keyboard: [messengerButtons(order.phone, SITE_URL), copyButtons(order.phone, created.id)] });
+    await sendTelegram(orderMessage(order, total, created.id), orderPhotos(order), { inline_keyboard: [messengerButtons(order.phone, SITE_URL), copyButtons(order.phone)] });
     return NextResponse.json({ ok: true, id: created.id, total });
   } catch (e) {
     console.error(e);
