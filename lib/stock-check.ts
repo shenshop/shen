@@ -59,6 +59,8 @@ export type PlannedOrder = {
   /** Номери замовлень, з якими це треба відправити разом. */
   together?: number[];
   note?: string;
+  /** У коментарі є поправка («разом з …» тощо): у «Треба замовити» пара з позначкою 🔴. */
+  flagged?: boolean;
   /** Коментар менеджера без службових фраз («Оплата: накладений платіж», «Створено через …»). */
   comment?: string;
 };
@@ -192,12 +194,14 @@ export async function buildPlan(): Promise<Plan> {
       // Без пари показуємо лише «разом з …» (видно, що другу чекаємо); решта — як звичайні, у «Треба замовити».
       if (enough || flag.together.length) {
         flagged.push({ ...entry, inStock: enough, together: flag.together, note: flag.note });
+        // Пари ще нема — її все одно треба замовити: рахуємо в «Треба замовити» з позначкою 🔴.
+        if (!enough && !isNew(o)) waiting.push({ ...entry, flagged: true });
         continue;
       }
     }
     if (!enough) {
       if (isNew(o)) newWaiting++;
-      else waiting.push(entry);
+      else waiting.push(flag ? { ...entry, flagged: true } : entry);
       continue;
     }
     // Склад у позиціях замовлення: KeyCRM списує саме з нього. Якщо не «Основний» — не переводимо.
