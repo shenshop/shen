@@ -31,10 +31,17 @@ export function shortModel(name: string) {
   return lower.replace(/\s*\d{2}\s*[-–]\s*\d{2}\s*$/, "").trim();
 }
 
+/** Кнопки «скопіювати»: на iPhone Telegram не копіює номер телефону натиском навіть у <code>, а кнопка копіює завжди. */
+export function copyButtons(phone: string, orderId?: number) {
+  const row: { text: string; copy_text: { text: string } }[] = [{ text: "📋 Телефон", copy_text: { text: phone } }];
+  if (orderId != null) row.push({ text: `📋 №${orderId}`, copy_text: { text: String(orderId) } });
+  return row;
+}
+
 export function orderMessage(order: OrderRequest, total: number, crmId: number | null) {
   const lines = [
     crmId != null
-      ? `🛍 <b>Нове замовлення №${crmId}</b>`
+      ? `🛍 <b>Нове замовлення №<code>${crmId}</code></b>`
       : "⚠️ <b>Нове замовлення НЕ потрапило в KeyCRM!</b> Внесіть його вручну.",
     order.quick ? "Швидке замовлення (передзвонити)" : "",
     "",
