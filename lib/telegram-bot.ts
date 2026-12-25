@@ -55,25 +55,23 @@ const line = (o: PlannedOrder, extra = "") =>
     o.comment ? `\n   💬 <i>${esc(o.comment)}</i>` : ""
   }`;
 
-// Артикул «221 кор-42» = модель «221 кор» + розмір «42». Групуємо, скільки пар кожного розміру треба
-// і скільки з них під замовлення з поправкою в коментарі (позначка 🔴).
+// Артикул «221 кор-42» = модель «221 кор» + розмір «42». Групуємо, скільки пар кожного розміру треба.
 function needSummary(orders: PlannedOrder[]) {
-  const byModel = new Map<string, Map<string, { n: number; red: number }>>();
+  const byModel = new Map<string, Map<string, number>>();
   for (const o of orders) {
     for (const l of o.lines) {
       const m = l.sku.trim().match(/^(.*?)[-\s]+(\d{2}(?:[.,]5)?)$/);
       const model = m ? m[1].trim() : l.sku.trim();
       const size = m ? m[2] : "—";
-      const sizes = byModel.get(model) ?? new Map<string, { n: number; red: number }>();
-      const cur = sizes.get(size) ?? { n: 0, red: 0 };
-      sizes.set(size, { n: cur.n + l.qty, red: cur.red + (o.flagged ? l.qty : 0) });
+      const sizes = byModel.get(model) ?? new Map<string, number>();
+      sizes.set(size, (sizes.get(size) ?? 0) + l.qty);
       byModel.set(model, sizes);
     }
   }
   return [...byModel]
     .map(([model, sizes]) => {
       const list = [...sizes].sort((a, b) => parseFloat(a[0]) - parseFloat(b[0]) || a[0].localeCompare(b[0]));
-      return { model, sizes: list, total: list.reduce((sum, [, v]) => sum + v.n, 0) };
+      return { model, sizes: list, total: list.reduce((sum, [, n]) => sum + n, 0) };
     })
     .sort((a, b) => a.model.localeCompare(b.model, "uk"));
 }
@@ -122,11 +120,8 @@ export async function handleCheck() {
     const pairs = groups.reduce((sum, g) => sum + g.total, 0);
     lines.push("", `⏳ <b>Треба замовити (${pairs} пар, ${plan.waiting.length} замовлень):</b>`);
     for (const g of groups) {
-      lines.push(
-        `<b>${esc(g.model)}</b>: ${g.sizes.map(([size, v]) => `${esc(size)} — ${v.n}${v.red ? ` (🔴 ${v.red})` : ""}`).join(", ")}${g.sizes.length > 1 ? ` (разом ${g.total})` : ""}`,
-      );
+      lines.push(`<b>${esc(g.model)}</b>: ${g.sizes.map(([size, n]) => `${esc(size)} — ${n}`).join(", ")}${g.sizes.length > 1 ? ` (разом ${g.total})` : ""}`);
     }
-    if (plan.waiting.some((o) => o.flagged)) lines.push("🔴 — з них під замовлення з поправкою в коментарі (дивіться список вище).");
   }
   if (plan.newReady.length) lines.push("", `🆕 <b>Нові замовлення, для яких є товар (${plan.newReady.length}):</b> нижче окремо, з кнопками.`);
   if (plan.newWaiting) lines.push("", `🆕 Нових замовлень без товару: ${plan.newWaiting} (у «Треба замовити» не рахую, поки розмір не уточнено).`);
