@@ -27,7 +27,7 @@ export const viewport: Viewport = { themeColor: "#f4ede3", width: "device-width"
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const { categories } = await getCatalog();
   return (
-    <html lang="uk" className={`${font.variable} ${display.variable}`}>
+    <html lang="uk" data-scroll-behavior="smooth" className={`${font.variable} ${display.variable}`}>
       <body>
         <PixelScript />
         <CartProvider>
