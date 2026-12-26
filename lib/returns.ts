@@ -5,11 +5,11 @@ import { settings } from "@/data/settings";
 
 // Повернення Нової Пошти: клієнт відмовився, НП створює нову ТТН повернення
 // («повернення відправлення 2045…») і везе посилку назад до нас.
-// Беремо замовлення KeyCRM за останні DAYS днів з ТТН НП, питаємо в НП, чи створено на них повернення,
+// Беремо замовлення KeyCRM, змінені за останні DAYS днів, з ТТН НП, питаємо в НП, чи створено на них повернення,
 // і де зараз ця ТТН повернення: їде, лежить у відділенні чи вже отримана.
-// Шукаємо серед замовлень за DAYS днів, а показуємо поточний стан ТТН повернення.
+// Шукаємо серед замовлень, змінених за DAYS днів, а показуємо поточний стан ТТН повернення.
 
-const DAYS = 20;
+const DAYS = 30; // замовлення, змінені за 30 днів
 // Отримані: за сьогодні, вчора і позавчора (у понеділок видно суботу й неділю).
 const RECEIVED_DAYS = 2;
 const TAKEN_SINCE = "2026-12-14";
@@ -59,7 +59,6 @@ export type ReturnParcel = {
 };
 
 const fresh = { cache: "no-store" as const };
-const parseUtc = (v: string) => Date.parse(/[TZ+]/.test(v) ? v : v.replace(" ", "T") + "Z");
 // НП пише час за Києвом у двох форматах: «2026-12-08 10:15:00» або «08.12.2026 10:15:00».
 function npTime(v?: string) {
   if (!v) return NaN;
@@ -104,22 +103,22 @@ async function npStatuses(ttns: string[]): Promise<NpDoc[]> {
   return out;
 }
 
+// Беремо замовлення, які змінювались за останні DAYS днів, а не створені за DAYS днів:
+// замовлення під виготовлення може чекати відправки 3–4 тижні, і тоді відмову по ньому
+// (Дрон, 2026-12-26: 3410 від 23.11 і 3562 від 29.11) бот не бачив. Відмова й ТТН змінюють updated_at.
 async function recentNpOrders(): Promise<KOrder[]> {
-  const since = Date.now() - DAYS * 86400_000;
+  const ymd = (t: number) => new Date(t).toISOString().slice(0, 10);
+  const range = encodeURIComponent(`${ymd(Date.now() - DAYS * 86400_000)} 00:00:00,${ymd(Date.now() + 86400_000)} 23:59:59`);
   const out: KOrder[] = [];
-  for (let page = 1; page <= 20; page++) {
+  for (let page = 1; page <= 40; page++) {
     const res = await request<{ data: KOrder[]; next_page_url?: string | null }>(
-      `/order?include=buyer,shipping,products.offer&sort=-id&limit=50&page=${page}`,
+      `/order?filter[updated_between]=${range}&include=buyer,shipping,products.offer&sort=-id&limit=50&page=${page}`,
       fresh,
     );
     out.push(...res.data);
-    const last = res.data.at(-1)?.created_at;
-    if (!res.next_page_url || (last && parseUtc(last) < since)) break;
+    if (!res.next_page_url || !res.data.length) break;
   }
-  return out.filter((o) => {
-    const t = o.created_at ? parseUtc(o.created_at) : NaN;
-    return /^\d{14}$/.test(o.shipping?.tracking_code?.trim() ?? "") && (Number.isNaN(t) || t >= since);
-  });
+  return out.filter((o) => /^\d{14}$/.test(o.shipping?.tracking_code?.trim() ?? ""));
 }
 
 export async function returnsNow() {
