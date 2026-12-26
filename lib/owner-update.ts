@@ -1,5 +1,7 @@
 import "server-only";
 import { telegram } from "@/lib/telegram";
+import { replyInTopic } from "@/lib/owner-chat";
+import { disconnectGroup } from "@/lib/owner-group";
 import { newClaudeKey } from "@/lib/claude-key";
 import { markRefusalDone, REASONS } from "@/lib/refusals";
 import { markReminded } from "@/lib/pickup-reminder";
@@ -15,7 +17,10 @@ export type OwnerUpdate = {
   update_id?: number;
   message?: {
     message_id: number;
-    chat: { id: number };
+    chat: { id: number; type?: string; is_forum?: boolean; title?: string };
+    from?: { id: number };
+    message_thread_id?: number;
+    is_topic_message?: boolean;
     text?: string;
     caption?: string;
     media_group_id?: string;
@@ -25,7 +30,8 @@ export type OwnerUpdate = {
   callback_query?: {
     id: string;
     data?: string;
-    message?: { chat: { id: number }; message_id: number; reply_to_message?: { message_id?: number; text?: string; caption?: string } };
+    from?: { id: number };
+    message?: { chat: { id: number }; message_id: number; message_thread_id?: number; is_topic_message?: boolean; reply_to_message?: { message_id?: number; text?: string; caption?: string } };
   };
 };
 
@@ -161,21 +167,22 @@ export async function handleOwnerUpdate(update: OwnerUpdate, origin: string) {
           parse_mode: "HTML",
           text: `🔑 Новий ключ для Claude (старий більше не працює):\n\n<code>${await newClaudeKey()}</code>\n\nВставте його в налаштуваннях середовища Claude: Network secret для khoda.com.ua, заголовок x-claude-key. Нікому не пересилайте.`,
         });
-      } else if (text === CHECK_BUTTON || text.startsWith("/sklad")) await handleCheck();
-      else if (text === TTN_BUTTON || text.startsWith("/ttn")) await handleTtnList(origin);
-      else if (Object.hasOwn(STATUS_BUTTONS, text)) await handleTtnList(origin, STATUS_BUTTONS[text]);
-      else if (text === REFUSALS_BUTTON || text.startsWith("/vidmovy")) await handleRefusals(origin);
-      else if (text === SUPPLIERS_BUTTON || text.startsWith("/postachalnyky")) await handleSuppliers();
+      } else if (text.startsWith("/bezgrupy")) await disconnectGroup();
+      else if (text === CHECK_BUTTON || text.startsWith("/sklad")) await replyInTopic("orders", handleCheck);
+      else if (text === TTN_BUTTON || text.startsWith("/ttn")) await replyInTopic("parcels", () => handleTtnList(origin));
+      else if (Object.hasOwn(STATUS_BUTTONS, text)) await replyInTopic("parcels", () => handleTtnList(origin, STATUS_BUTTONS[text]));
+      else if (text === REFUSALS_BUTTON || text.startsWith("/vidmovy")) await replyInTopic("refusals", () => handleRefusals(origin));
+      else if (text === SUPPLIERS_BUTTON || text.startsWith("/postachalnyky")) await replyInTopic("suppliers", handleSuppliers);
       else if (looksLikeTtnReason(text)) await handleTtnReason(text);
       else if (looksLikeSupplierEntry(text)) await handleSupplierPreview(text, update.message!.message_id);
       else if (looksLikeProduct(text)) await handleProductPreview(text, update.message!.message_id, null);
       else if (looksLikePause(text)) await handlePausePreview(text, update.message!.message_id);
       else if (looksLikeAddressUpdate(text)) await handleAddressPreview(text, update.message!.message_id);
       else if (looksLikeOrder(text)) await handleManualPreview(text, update.message!.message_id);
-      else if (text === PICKUP3_BUTTON || text.startsWith("/den3")) await handlePickups(origin, false, "first");
-      else if (text === PICKUP5_BUTTON || text.startsWith("/den5")) await handlePickups(origin, false, "final");
-      else if (text === PICKUP_BUTTON || text.startsWith("/nezabraly")) await handlePickups(origin);
-      else if (text === RETURNS_BUTTON || text.startsWith("/povernennia")) await handleReturns();
+      else if (text === PICKUP3_BUTTON || text.startsWith("/den3")) await replyInTopic("parcels", () => handlePickups(origin, false, "first"));
+      else if (text === PICKUP5_BUTTON || text.startsWith("/den5")) await replyInTopic("parcels", () => handlePickups(origin, false, "final"));
+      else if (text === PICKUP_BUTTON || text.startsWith("/nezabraly")) await replyInTopic("parcels", () => handlePickups(origin));
+      else if (text === RETURNS_BUTTON || text.startsWith("/povernennia")) await replyInTopic("refusals", handleReturns);
       else if (text === REFRESH_BUTTON || text.startsWith("/refresh")) await handleRefresh();
       else if (text === SIZES_BUTTON || text.startsWith("/rozmiry")) await handleSizeModels();
       else if (text.startsWith("/prognoz") || /^перевір\S* прогноз/i.test(text)) await handleForecastCheck();

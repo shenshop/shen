@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { inTopic } from "@/lib/owner-chat";
 import { getCatalog } from "@/lib/catalog";
 import { createOrder, keycrmEnabled } from "@/lib/keycrm";
 import { normalizePhone } from "@/lib/format";
@@ -68,12 +69,12 @@ export async function POST(req: Request) {
 
   try {
     const created = await createOrder(order, total);
-    await sendTelegram(orderMessage(order, total, created.id), orderPhotos(order), { inline_keyboard: [messengerButtons(order.phone, SITE_URL), copyButtons(order.phone)] });
+    await inTopic("orders", () => sendTelegram(orderMessage(order, total, created.id), orderPhotos(order), { inline_keyboard: [messengerButtons(order.phone, SITE_URL), copyButtons(order.phone)] }));
     return NextResponse.json({ ok: true, id: created.id, total });
   } catch (e) {
     console.error(e);
     // KeyCRM недоступний: якщо замовлення дійшло в Telegram, клієнт його не втрачає.
-    if (await sendTelegram(orderMessage(order, total, null), orderPhotos(order), { inline_keyboard: [messengerButtons(order.phone, SITE_URL), copyButtons(order.phone)] })) {
+    if (await inTopic("orders", () => sendTelegram(orderMessage(order, total, null), orderPhotos(order), { inline_keyboard: [messengerButtons(order.phone, SITE_URL), copyButtons(order.phone)] }))) {
       return NextResponse.json({ ok: true, id: Math.floor(Date.now() / 1000) % 100000, total });
     }
     return NextResponse.json(

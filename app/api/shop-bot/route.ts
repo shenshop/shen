@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { inTopic } from "@/lib/owner-chat";
 import { handleShopUpdate, shopWebhookSecret } from "@/lib/shop-bot";
 import { seenUpdate } from "@/lib/tg-dedupe";
 
@@ -12,7 +13,8 @@ export async function POST(req: Request) {
   try {
     const update = await req.json();
     if (await seenUpdate("shop", update?.update_id).catch(() => false)) return NextResponse.json({ ok: true });
-    await handleShopUpdate(update);
+    // Підтвердження розміру й інші сповіщення від бота клієнтів — у тему «Нові замовлення» (якщо група підключена).
+    await inTopic("orders", () => handleShopUpdate(update));
   } catch (e) {
     console.error(e);
   }

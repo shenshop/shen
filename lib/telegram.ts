@@ -3,6 +3,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { formatPrice } from "./format";
 import { SITE_URL } from "./seo";
 import type { OrderRequest } from "./types";
+import { currentTarget, ownerChat } from "./owner-chat";
 
 // Сповіщення про замовлення в Telegram. Працює, якщо в Cloudflare задано
 // TELEGRAM_BOT_TOKEN (секрет) і TELEGRAM_CHAT_ID; інакше нічого не робить.
@@ -86,12 +87,30 @@ export async function captureTelegram(fn: () => Promise<void>) {
   return log;
 }
 
-export async function telegramCall(method: string, body: object) {
-  const res = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/${method}`, {
+// Нові повідомлення можна покласти в тему групи; редагування й відповіді на кнопки — лише chat_id.
+const SEND_METHODS = new Set(["sendMessage", "sendPhoto", "sendMediaGroup", "sendDocument"]);
+
+async function post(method: string, payload: object) {
+  return fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/${method}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ chat_id: process.env.TELEGRAM_CHAT_ID, ...body }),
+    body: JSON.stringify(payload),
   });
+}
+
+export async function telegramCall(method: string, body: object) {
+  const target = currentTarget();
+  const explicit = "chat_id" in body;
+  const thread = !explicit && target.thread && SEND_METHODS.has(method) ? { message_thread_id: target.thread } : {};
+  let res = await post(method, { chat_id: target.chat, ...thread, ...body });
+  // Не дійшло в групу (тему видалили, бота прибрали з групи): надсилаємо в особистий чат, щоб нічого не загубилось.
+  if (!res.ok && !explicit && target.chat !== ownerChat() && SEND_METHODS.has(method)) {
+    console.error(`Telegram ${method} у групу: ${res.status} ${(await res.clone().text().catch(() => "")).slice(0, 300)}`);
+    const rest = { ...body } as Record<string, unknown>;
+    delete rest.reply_parameters;
+    delete rest.reply_to_message_id;
+    res = await post(method, { chat_id: ownerChat(), ...rest });
+  }
   // Telegram відповідає помилкою, а не винятком: пишемо її в логи Cloudflare, щоб було видно, що не дійшло.
   if (!res.ok) console.error(`Telegram ${method}: ${res.status} ${(await res.clone().text().catch(() => "")).slice(0, 300)}`);
   const data = (await res.json().catch(() => ({}))) as { result?: { message_id?: number } };

@@ -1,6 +1,7 @@
 import "server-only";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { esc, telegram } from "./telegram";
+import { currentTarget } from "./owner-chat";
 
 // Розрахунки з постачальниками: прихід товару, оплати і борг. KeyCRM такого не вміє,
 // тому записи лежать у сховищі Cloudflare (KV сайту) одним документом.
@@ -236,7 +237,9 @@ export function suppliersCsv(b: Book) {
 export async function handleSuppliersCsv() {
   const b = await load();
   const form = new FormData();
-  form.append("chat_id", String(process.env.TELEGRAM_CHAT_ID));
+  const target = currentTarget();
+  form.append("chat_id", target.chat);
+  if (target.thread) form.append("message_thread_id", String(target.thread));
   form.append("caption", "Розрахунки з постачальниками");
   const name = `postachalnyky-${new Date().toISOString().slice(0, 10)}.csv`;
   form.append("document", new Blob([suppliersCsv(b)], { type: "text/csv" }), name);
