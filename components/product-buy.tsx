@@ -8,7 +8,7 @@ import { CloseIcon } from "./icons";
 import { sizeChartFor } from "@/data/sizes";
 import { formatPrice } from "@/lib/format";
 import type { Product } from "@/lib/types";
-import { colorImage, colorsOf, defaultColor, itemName } from "@/lib/variants";
+import { colorsOf, defaultColor, itemName } from "@/lib/variants";
 import { ColorPicker } from "./color-picker";
 import { useScrollLock } from "@/lib/scroll-lock";
 
@@ -71,8 +71,8 @@ export function ProductBuy({ product }: { product: Product }) {
         onChange={(c) => {
           setColor(c);
           setVariantId(null);
-          // Галерея гортає до фото обраного кольору.
-          window.dispatchEvent(new CustomEvent("shen:show-image", { detail: colorImage(product, c) }));
+          // Галерея показує лише фото обраного кольору.
+          window.dispatchEvent(new CustomEvent("shen:color", { detail: c }));
         }}
       />
       <div id="sizes" className={error ? "sizes sizes-error" : "sizes"}>

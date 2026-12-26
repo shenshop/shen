@@ -6,7 +6,7 @@ import { ProductBuy } from "@/components/product-buy";
 import { Gallery } from "@/components/gallery";
 import { Benefits } from "@/components/benefits";
 import { ProductCard } from "@/components/product-card";
-import { cardsOf, colorImage, colorsOf } from "@/lib/variants";
+import { cardsOf, colorImages, colorsOf, defaultColor } from "@/lib/variants";
 import { formatPrice } from "@/lib/format";
 import { siteUrl } from "@/lib/seo";
 import { settings } from "@/data/settings";
@@ -76,10 +76,8 @@ export default async function ProductPage({ params }: Props) {
           <Gallery
             images={product.images}
             name={product.name}
-            colorImages={Object.fromEntries(colorsOf(product).flatMap((c) => {
-              const img = colorImage(product, c);
-              return img ? [[c, img]] : [];
-            }))}
+            byColor={Object.fromEntries(colorsOf(product).map((c) => [c, colorImages(product, c)]))}
+            defaultColor={defaultColor(product)}
           />
           <div className="product-info">
             <h1>{product.name}</h1>

@@ -3,11 +3,23 @@
 import Image from "next/image";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
-// colorImages: перше фото кожного кольору. Якщо в адресі є ?color=…, галерея одразу
-// стоїть на фото цього кольору, без прогортання від першого фото.
-export function Gallery({ images, name, colorImages = {} }: { images: string[]; name: string; colorImages?: Record<string, string> }) {
+// byColor: фото кожного кольору. Галерея показує лише фото вибраного кольору
+// (?color=… в адресі або вибір на сторінці), інакше всі фото товару.
+export function Gallery({
+  images,
+  name,
+  byColor = {},
+  defaultColor = "",
+}: {
+  images: string[];
+  name: string;
+  byColor?: Record<string, string[]>;
+  defaultColor?: string;
+}) {
+  const [color, setColor] = useState(defaultColor);
   const [index, setIndex] = useState(0);
   const track = useRef<HTMLDivElement>(null);
+  const shown = byColor[color]?.length ? byColor[color] : images;
 
   const go = (i: number) => {
     setIndex(i);
@@ -15,24 +27,24 @@ export function Gallery({ images, name, colorImages = {} }: { images: string[]; 
     if (el) el.scrollTo({ left: el.clientWidth * i, behavior: "smooth" });
   };
 
+  // Колір з адреси ставимо до першого кадру, щоб не було видно фото іншого кольору.
   useLayoutEffect(() => {
     const wanted = new URLSearchParams(window.location.search).get("color");
-    const i = wanted ? images.indexOf(colorImages[wanted] ?? "") : -1;
-    const el = track.current;
-    if (i <= 0 || !el) return;
-    el.scrollTo({ left: el.clientWidth * i, behavior: "instant" });
-    setIndex(i);
+    if (wanted && byColor[wanted]?.length) setColor(wanted);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [images]);
 
+  // Інший колір: нові фото, з першого, без прогортання.
+  useLayoutEffect(() => {
+    setIndex(0);
+    track.current?.scrollTo({ left: 0, behavior: "instant" });
+  }, [color]);
+
   useEffect(() => {
-    const show = (e: Event) => {
-      const i = images.indexOf((e as CustomEvent<string | undefined>).detail ?? "");
-      if (i >= 0) go(i);
-    };
-    window.addEventListener("shen:show-image", show);
-    return () => window.removeEventListener("shen:show-image", show);
-  });
+    const pick = (e: Event) => setColor((e as CustomEvent<string>).detail ?? "");
+    window.addEventListener("shen:color", pick);
+    return () => window.removeEventListener("shen:color", pick);
+  }, []);
 
   return (
     <div className="gallery">
@@ -45,7 +57,7 @@ export function Gallery({ images, name, colorImages = {} }: { images: string[]; 
           if (i !== index) setIndex(i);
         }}
       >
-        {images.map((src, i) => (
+        {shown.map((src, i) => (
           <div className="gallery-slide" key={src}>
             <Image
               src={src}
@@ -58,9 +70,9 @@ export function Gallery({ images, name, colorImages = {} }: { images: string[]; 
           </div>
         ))}
       </div>
-      {images.length > 1 && (
+      {shown.length > 1 && (
         <div className="gallery-thumbs">
-          {images.map((src, i) => (
+          {shown.map((src, i) => (
             <button key={src} className={i === index ? "thumb thumb-active" : "thumb"} onClick={() => go(i)} aria-label={`Фото ${i + 1}`}>
               <Image src={src} alt="" width={72} height={90} unoptimized={src.endsWith(".svg")} />
             </button>
