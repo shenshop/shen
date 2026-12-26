@@ -313,7 +313,8 @@ export async function handlePickups(origin: string, quiet = false, which?: "firs
 
 // Повернення НП: що їде назад, що лежить у відділенні, що отримано (отримані — один раз).
 const returnLine = (p: ReturnParcel, when: string) =>
-  `${p.isNew ? "🆕 " : ""}<b>№${p.orderId}</b>${p.buyer ? ` · ${esc(p.buyer)}` : ""}${p.items ? `\n👟 ${esc(p.items)}` : ""}\nПовернення <code>${esc(p.returnTtn)}</code> (первинна <code>${esc(p.ttn)}</code>)${when ? `\n${when}` : ""}`;
+  `${p.isNew ? "🆕 " : ""}<b>№${p.orderId}</b>${p.buyer ? ` · ${esc(p.buyer)}` : ""}${p.items ? `\n👟 <b>${esc(p.items)}</b>` : ""}` +
+  `\n↩️ <b>ТТН повернення: <code>${esc(p.returnTtn)}</code></b>\nпервинна <code>${esc(p.ttn)}</code>${when ? `\n${when}` : ""}`;
 
 export async function handleReturns() {
   const { travelling, inBranch, received } = await returnsNow();
