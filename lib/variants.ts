@@ -37,7 +37,9 @@ export function colorImages(product: Product, color: string): string[] {
     .sort((a, b) => a - b);
   const start = product.images.indexOf(colorImage(product, color) ?? "");
   const group = start >= 0 ? product.images.slice(start, starts.find((i) => i > start) ?? product.images.length) : [];
-  return [...new Set([...group, ...own])];
+  // Фото, що стоїть у різновидах іншого кольору, належить тому кольору.
+  const others = new Set(product.variants.filter((v) => v.color !== color && v.image).map((v) => v.image!));
+  return [...new Set([...group.filter((u) => !others.has(u) || own.includes(u)), ...own])];
 }
 
 /** Картки для каталогу: модель з кількома кольорами стає окремою карткою на кожен колір. */
