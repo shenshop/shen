@@ -3,7 +3,7 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { esc, phoneLink, telegram } from "./telegram";
 import { buildPlan, MAX_MOVES, moveNewOrder, moveOrders, type PlannedOrder } from "./stock-check";
-import { customerText, markSent, messengerButtons, ordersToNotify, stats, STATUS_LISTS, type StatusListId } from "./ttn-notify";
+import { customerText, markSent, messengerButtons, smsButton, smsText, ordersToNotify, stats, STATUS_LISTS, type StatusListId } from "./ttn-notify";
 import { awaitingReason, findRefusalByTtn, REASONS, refusals, refusalText, saveRefusalReason } from "./refusals";
 import { pickupsWaiting, pickupText } from "./pickup-reminder";
 import { markReturnsSeen, markReturnTaken, returnsNow, type ReturnParcel } from "./returns";
@@ -205,7 +205,7 @@ export async function handleTtnList(origin: string, statusId?: StatusListId) {
       reply_markup: {
         inline_keyboard: [
           messengerButtons(n.phone, origin),
-          [{ text: "✅ Надіслано", callback_data: `sent:${n.id}${n.arrived ? ":a" : ""}` }],
+          [smsButton(n.phone, smsText(n), origin), { text: "✅ Надіслано", callback_data: `sent:${n.id}${n.arrived ? ":a" : ""}` }],
         ],
       },
     });

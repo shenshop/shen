@@ -141,6 +141,18 @@ export function customerText(n: TtnNotice) {
   return `Доброго дня! Ваше замовлення передано в доставку ${n.nova ? "Новою Поштою" : "Укрпоштою"} 📦\nНомер ТТН: ${n.ttn}\n\nДякуємо за покупку! SHEN`;
 }
 
+/** Коротка SMS з ТТН: без емодзі, до 70 символів, щоб кирилицею влізла в одну SMS. */
+export function smsText(n: TtnNotice) {
+  const service = n.nova ? "Нової Пошти" : "Укрпошти";
+  const t = n.arrived ? `Посилка SHEN у відділенні ${service}. ТТН: ${n.ttn}` : `Замовлення SHEN відправлено. ТТН ${service}: ${n.ttn}`;
+  return t.length <= 70 ? t : `SHEN: ТТН ${n.ttn}`;
+}
+
+/** Кнопка SMS клієнту зі свого телефона (через сторінку сайту, бо Telegram не відкриває sms:). */
+export function smsButton(phone: string, text: string, origin: string) {
+  return { text: "✉️ SMS", url: `${origin}/sms/${viberDigits(phone)}?t=${encodeURIComponent(text)}` };
+}
+
 // Окремі кнопки бота для Дрона: той самий список «ТТН клієнтам», але лише одного статусу.
 export const STATUS_LISTS = {
   8: "Передано в доставку",
