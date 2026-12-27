@@ -19,7 +19,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: "SHEN-SHOP — взуття з натуральної шкіри", template: "%s — SHEN-SHOP" },
   description: "Жіноче та чоловіче взуття з натуральної шкіри. Доставка Новою Поштою та Укрпоштою, оплата при отриманні, обмін 14 днів.",
-  openGraph: { type: "website", locale: "uk_UA", siteName: settings.shopName },
+  openGraph: { type: "website", locale: "uk_UA", siteName: settings.shopName, images: [{ url: "/og.jpg", width: 1200, height: 630, alt: "SHEN-SHOP — взуття з натуральної шкіри" }] },
 };
 
 export const viewport: Viewport = { themeColor: "#f4ede3", width: "device-width", initialScale: 1, maximumScale: 1 };
