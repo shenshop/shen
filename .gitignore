@@ -9,3 +9,6 @@ next-env.d.ts
 .open-next
 .wrangler
 .dev.vars
+
+# Створюється автоматично командою next dev
+AGENTS.md
