@@ -401,9 +401,8 @@ legend { font-weight: 700; font-size: 20px; margin-bottom: 12px; padding: 0; }
 .sheet-left .contacts { margin-top: 24px; }
 
 /* Телефон: рядок розділів під шапкою, гортається вбік і ховається при прокрутці сторінки. */
-.quick-nav { display: flex; gap: 8px; overflow-x: auto; padding: 10px 16px 2px; scrollbar-width: none; }
-.quick-nav::-webkit-scrollbar { display: none; }
-.quick-nav .chip { padding: 7px 14px; font-size: 14px; }
+.quick-nav.sections { margin: 10px 16px 0; }
+.quick-nav .section-tab { padding: 10px 8px; }
 
 /* Стиль «Шкіряна майстерня»: заголовки й логотип шрифтом із засічками, м'якші кути. */
 h1, h2, .logo, .gender-label strong, .page-title { font-family: var(--font-head); font-weight: 600; letter-spacing: 0; }

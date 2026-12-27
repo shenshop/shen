@@ -16,14 +16,8 @@ export function Header({ categories, shopName, contacts }: { categories: Categor
   const path = usePathname();
   // Рядок розділів під шапкою (телефон): не на каталозі (там свої кнопки), не на товарі (клієнт з реклами одразу бачить фото) і не на оформленні.
   const showQuick = !/^\/(catalog|product|checkout|dyakuiemo)/.test(path);
-  const quick = [
-    ...roots.map((r) => ({ href: `/catalog/${r.slug}`, label: r.name.replace(/\s+взуття$/i, "") })),
-    ...roots.flatMap((r) =>
-      categories
-        .filter((c) => c.parentId === r.id)
-        .map((c) => ({ href: `/catalog/${c.slug}`, label: `${genderWord(r.name)} ${c.name.charAt(0).toLowerCase()}${c.name.slice(1)}`.trim() })),
-    ),
-  ];
+  // Лише дві кнопки розділів на всю ширину: без гортання, категорії клієнт побачить у каталозі.
+  const quick = roots.map((r) => ({ href: `/catalog/${r.slug}`, label: r.name.replace(/\s+взуття$/i, "") }));
 
   return (
     <>
@@ -87,9 +81,9 @@ export function Header({ categories, shopName, contacts }: { categories: Categor
         )}
       </header>
       {showQuick && quick.length > 0 && (
-        <nav className="quick-nav only-mobile" aria-label="Розділи">
+        <nav className="quick-nav sections only-mobile" aria-label="Розділи">
           {quick.map((q) => (
-            <Link key={q.href} href={q.href} className="chip">
+            <Link key={q.href} href={q.href} className="section-tab">
               {q.label}
             </Link>
           ))}
@@ -97,11 +91,4 @@ export function Header({ categories, shopName, contacts }: { categories: Categor
       )}
     </>
   );
-}
-
-/** «Жіноче взуття» → «Жіночі», «Чоловіче взуття» → «Чоловічі» (для «Жіночі черевики»). */
-function genderWord(rootName: string) {
-  if (/жіно/i.test(rootName)) return "Жіночі";
-  if (/чолов/i.test(rootName)) return "Чоловічі";
-  return "";
 }
