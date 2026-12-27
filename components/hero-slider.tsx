@@ -71,6 +71,7 @@ export function HeroSlider({ slides }: { slides: Slide[] }) {
               alt={s.name}
               fill
               priority={i === 0}
+              fetchPriority={i === 0 ? "high" : "low"}
               loading={i === 0 ? undefined : "lazy"}
               sizes="(max-width: 800px) 100vw, 50vw"
               unoptimized={s.image.endsWith(".svg")}

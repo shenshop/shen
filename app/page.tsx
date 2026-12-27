@@ -68,8 +68,8 @@ export default async function Home() {
           </Link>
         </div>
         <div className="grid">
-          {hitCards.map(({ product: p, color }, i) => (
-            <ProductCard key={`${p.id}-${color ?? ""}`} product={p} fixedColor={color} priority={i < 2} />
+          {hitCards.map(({ product: p, color }) => (
+            <ProductCard key={`${p.id}-${color ?? ""}`} product={p} fixedColor={color} />
           ))}
         </div>
       </section>
