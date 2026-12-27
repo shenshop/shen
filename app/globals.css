@@ -194,6 +194,10 @@ body.scroll-lock { position: fixed; left: 0; right: 0; overflow: hidden; }
 .chip { flex-shrink: 0; padding: 9px 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); font-size: 14px; font-weight: 500; }
 .chip:hover { border-color: var(--text); }
 .chip-active { background: var(--dark); color: #fff; border-color: var(--dark); }
+.sections { display: flex; gap: 6px; padding: 4px; margin-bottom: 12px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); }
+.section-tab { flex: 1; text-align: center; padding: 11px 8px; border-radius: 7px; font-size: 15px; font-weight: 600; color: var(--text); }
+.section-tab:hover { background: rgba(0,0,0,.04); }
+.section-tab-active, .section-tab-active:hover { background: var(--dark); color: #fff; }
 
 .reviews-note { margin: -4px 0 16px; font-size: 14px; }
 /* На телефоні відгуки гортаються вбік, щоб 15 карток не розтягували сторінку. */
