@@ -36,6 +36,8 @@ export const settings = {
 
   // Facebook Pixel (Events Manager → Джерела даних). Порожньо = піксель вимкнено.
   facebookPixelId: "466130628984714",
+  // Microsoft Clarity (clarity.microsoft.com): час на сайті, шлях по сторінках, записи візитів. Порожньо = вимкнено.
+  clarityId: "zztjdx4l99",
 };
 
 /**
