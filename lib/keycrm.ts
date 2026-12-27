@@ -1,5 +1,5 @@
 import "server-only";
-import { settings } from "@/data/settings";
+import { settings, categoryOrder } from "@/data/settings";
 import type { Category, OrderRequest, Product, Variant } from "./types";
 import { productSlug, slugify } from "./slug";
 
@@ -196,6 +196,11 @@ export async function fetchCatalog(): Promise<{ products: Product[]; categories:
       slug: `${c.id}-${slugify(c.name)}`,
       parentId: c.parent_id,
     }));
+  const rank = (c: Category) => {
+    const i = categoryOrder.findIndex((n) => n.toLowerCase() === c.name.trim().toLowerCase());
+    return i < 0 ? categoryOrder.length : i;
+  };
+  categories.sort((a, b) => rank(a) - rank(b));
 
   return { products, categories };
 }
